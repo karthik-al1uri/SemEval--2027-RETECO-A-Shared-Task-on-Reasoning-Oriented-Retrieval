@@ -148,18 +148,25 @@ def main(argv=None) -> int:
     ap.add_argument("--config", default="configs/final_r2.yaml")
     ap.add_argument("--bench", type=int, default=0, help="time this many pool documents (K 50 pool)")
     ap.add_argument("--k", type=int, default=0, help="encode the union of the fusion top k")
+    ap.add_argument("--only", choices=["holdout", "dev", "all"], default="all",
+                    help="encode the pool of these queries only (the embeddings do not depend on it)")
     args = ap.parse_args(argv)
     cfg = load_yaml(args.config)
-    pools = {}
-    for split in ("train", "dev"):
-        c = fusion_candidates(cfg, split, max(args.k, 200 if not args.bench else 50))
-        pools[split] = c
+    depth = 50 if args.bench else args.k
+    pools = {split: fusion_candidates(cfg, split, max(depth, 200)) for split in ("train", "dev")}
     for kk in (50, 100, 200):
         u = {d for c in pools.values() for v in c.values() for d in v[:kk]}
         print(f"pool union K={kk}: {len(u)} docs", flush=True)
+    if args.only != "all":
+        from .common import part_qids
+        keep = part_qids("holdout") if args.only == "holdout" else None
+        pools = {"train": {q: v for q, v in pools["train"].items() if q in keep}} if keep else \
+            {"dev": pools["dev"]}
+        u = {d for c in pools.values() for v in c.values() for d in v[:depth]}
+        print(f"pool union K={depth} ({args.only}): {len(u)} docs", flush=True)
     model = load_model()
     if args.bench:
-        u = sorted({d for c in pools.values() for v in c.values() for d in v[:50]})
+        u = sorted({d for c in pools.values() for v in c.values() for d in v[:depth]})
         sample = random.Random(13).sample(u, args.bench)
         t0 = time.time()
         encode_docs(model, sample, "bench")

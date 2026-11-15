@@ -287,8 +287,20 @@ def rerank_stage(cfg: dict, cands: dict, split: str, timer: Timer, encoder=None)
 
     rcfg = dict(cfg["rerank"], seed=cfg.get("seed", 13))
     rw = rcfg.pop("rewrite_query", None)
+    win = rcfg.pop("windows", None)
+
+    def windowed(sc, c, texts=None):
+        # R3-D: the top win["depth"] documents get the max over their windows instead
+        nonlocal encoder
+        from .rerank.cross_encoder import score_windows
+        ws, wsecs, encoder = score_windows(cands, split, dict(c, windows=win), encoder, query_texts=texts)
+        timer.add(f"rerank_win_{split}", float(sum(wsecs.values())))
+        return {q: {**v, **ws[q]} for q, v in sc.items()}
+
     scores, secs, encoder = score_candidates(cands, split, rcfg, rcfg["depth"], encoder)
     timer.add(f"rerank_{split}", float(sum(secs.values())))
+    if win:
+        scores = windowed(scores, rcfg)
     if rw:
         # second view (playground round 2, R2-E6): the same cross-encoder with the LLM-rewritten
         # query; the two logits are z-scored per query and averaged with weight w on the original
@@ -299,6 +311,8 @@ def rerank_stage(cfg: dict, cands: dict, split: str, timer: Timer, encoder=None)
             rcfg2["model"] = rw["ce_model"]
         s2, secs2, encoder = score_candidates(cands, split, rcfg2, rcfg["depth"], encoder, query_texts=texts)
         timer.add(f"rerank2_{split}", float(sum(secs2.values())))
+        if win:
+            s2 = windowed(s2, rcfg2, texts)
         w = rw.get("w", 0.5)
 
         def z(d):

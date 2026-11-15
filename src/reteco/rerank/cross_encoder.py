@@ -53,6 +53,8 @@ def model_key(cfg: dict) -> str:
             "query_clean": list(cfg.get("query_clean") or [])}
     if cfg.get("query_source"):  # queries replaced by another text (e.g. an LLM rewrite)
         spec["query_source"] = cfg["query_source"]
+    if cfg.get("windows"):  # max-pooled document windows (playground round 3, R3-D)
+        spec["windows"] = cfg["windows"]
     h = hashlib.sha1(json.dumps(spec, sort_keys=True).encode()).hexdigest()[:8]
     return f"{cfg['model'].replace('/', '-')}__{h}"
 
@@ -230,6 +232,71 @@ def score_candidates(cands: dict[str, list[tuple[str, float]]], split: str, cfg:
                     done += len(seg)
         el = time.time() - t0
         log(f"  {domain:<10} scored {done} pairs in {el:.0f}s ({done / max(el, 1e-9):.1f} pairs/s)")
+    scores, seconds = {}, {}
+    for q, docs in cands.items():
+        top = [d for d, _ in docs[:depth]]
+        scores[q] = {d: cache.scores[q][d] for d in top}
+        seconds[q] = sum(cache.secs[q][d] for d in top)
+    return scores, seconds, encoder
+
+
+def score_windows(cands: dict[str, list[tuple[str, float]]], split: str, cfg: dict,
+                  encoder: CrossEncoder | None = None, root=None, log=print,
+                  query_texts: dict[str, str] | None = None):
+    """Max-pooled window scores for the top cfg["windows"]["depth"] of every candidate list.
+
+    Each document (its first `doc_chars` characters) is cut into windows of `tokens` tokens
+    every `stride` tokens (cross-encoder tokenizer, verbatim substrings), at most `max`
+    windows; every (query, window) pair is scored and the document gets the maximum logit.
+    Cached per document under a key that includes the window settings. Returns
+    (scores, seconds, encoder) like score_candidates."""
+    from ..dense.text import split_passages
+
+    w = cfg["windows"]
+    depth = w["depth"]
+    cache = ScoreCache(cfg, split)
+    by_domain: dict[str, list[str]] = defaultdict(list)
+    for q, docs in cands.items():
+        if docs:
+            by_domain[domain_of(docs)].append(q)
+    for domain in sorted(by_domain):
+        cache.load(domain)
+        qids = by_domain[domain]
+        todo = {q: [d for d, _ in cands[q][:depth] if d not in cache.scores[q]] for q in qids}
+        n_todo = sum(map(len, todo.values()))
+        if n_todo == 0:
+            continue
+        if encoder is None or not encoder.compatible(cfg):
+            encoder = CrossEncoder(cfg)
+        texts = query_texts if query_texts is not None else \
+            {q.id: q.query for q in load_queries(domain, split, root)}
+        ids = sorted({d for v in todo.values() for d in v})
+        doc_text = load_docs(domain, set(ids), cfg.get("doc_chars", 4000), root)
+        passages, owner = split_passages([doc_text[d] for d in ids], encoder.tok, w["tokens"], w["stride"])
+        wins = defaultdict(list)
+        for ptext, o in zip(passages, owner):
+            if len(wins[ids[o]]) < w["max"]:
+                wins[ids[o]].append(ptext)
+        log(f"  {domain:<10} {len(qids)} queries, {n_todo} new documents, "
+            f"{sum(len(wins[d]) for d in ids) / len(ids):.2f} windows/doc")
+        t0, done = time.time(), 0
+        for q in qids:
+            if not todo[q]:
+                continue
+            query = encoder.prepare_query(texts[q], cfg)
+            pos = {d: r for r, (d, _) in enumerate(cands[q])}
+            for lo, hi in zip(SEGMENTS, SEGMENTS[1:]):
+                seg = [d for d in todo[q] if lo <= pos[d] < hi]
+                if not seg:
+                    continue
+                flat = [(d, t) for d in seg for t in wins[d]]
+                s, sec = encoder.score(query, [t for _, t in flat])
+                best: dict[str, float] = {}
+                for (d, _), x in zip(flat, s):
+                    best[d] = max(best.get(d, -1e9), float(x))
+                cache.add(domain, q, seg, np.array([best[d] for d in seg]), sec)
+                done += len(seg)
+        log(f"  {domain:<10} scored {done} documents in {time.time() - t0:.0f}s")
     scores, seconds = {}, {}
     for q, docs in cands.items():
         top = [d for d, _ in docs[:depth]]
