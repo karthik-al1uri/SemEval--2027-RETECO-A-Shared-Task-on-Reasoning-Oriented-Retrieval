@@ -293,11 +293,21 @@ A third loop on branch `playground3` (from `main` at `605ca20`, 2026-11-15, hard
 
 | id | experiment | holdout | Δ holdout | holdout w/o iota | ms/query | decision |
 | --- | --- | ---: | ---: | ---: | ---: | --- |
+| R3-E0 | baseline: `configs/final_r2.yaml` (round-2 champion) | 0.3858 | | 0.3541 | 2573 | champion |
+| R3-B | TongSearch-QR-1.5B reasoned query as an extra BM25 list (w 0.5) | 0.3875 | +0.0017 | 0.3560 | 5305 | rejected |
 
 ### Notes per experiment
 
+- **R3-E0** reproduces R2-E6a exactly (0.3858, 2573 ms per query), so the 3× latency cap is 7719 ms.
+- **R3-B (rejected, +0.0017).** TongSearch-QR-1.5B is on Hugging Face (`TongSearch/TongSearch-QR-1.5B`, a GRPO-trained Qwen2.5-1.5B-Instruct). Its model card gives no prompt, so the prompt is the one in the authors' repository (`scripts/evaluation/question_rewriting.py`, no-think mode, no system prompt), and, as in their BM25 evaluation, the whole output is the query. A timing run on 32 queries gave 2.45 s per query at the full 500 new tokens (about 380 words of output), so all 1,730 would take about 71 min, under the 90-min limit, and the output was not capped. The full run took 79 min (2.74 s per query). The reasoned query goes through BM25 with the `sparse_best` parameters and joins the champion's RRF as a fifth list at w 0.5, the weight of the original sparse list. Holdout: 0.3875, +0.0017 (no iota +0.0019; CI [−0.013, +0.018]; 49 better, 46 worse). Economics (+0.058), quant (+0.060) and politics (+0.032) gain, workplace (−0.085) and genealogy (−0.027) lose. Latency 5305 ms (2.06×, within the 3× cap), almost all of it generation. The champion already fuses one LLM rewrite (R2-E4), which probably takes most of what a second expansion can add.
+
 ### Decisions made
+
+1. **mxbai pooling: CLS, not mean.** The brief asked for "mean pooling as its model card specifies", but the model card and the checkpoint's `1_Pooling/config.json` specify CLS pooling ("works really well with cls pooling (default) but also with mean pooling"). Following the model card, R3-A uses CLS.
+2. **TongSearch-QR prompt and decoding.** The prompt and the use of the raw output as the BM25 query come from the authors' repository, since the model card has none. Their evaluation samples (temperature 0.7, top-p 0.8, 500 tokens); here decoding is greedy with the same 500-token limit, so that the rewrites are reproducible. The post is cleaned and cut to 384 tokens, as for the round-2 rewrites.
+3. **B before A.** B's smoke test (timing 32 queries, 1.5 min) was faster than A's (A first needs the dev first stage and the pool union), so B ran first, as the brief's order rule asks. GPU jobs ran one at a time.
+4. **Caveat on B:** TongSearch-QR was trained on questions sampled from StackExchange (H4 stack-exchange-preferences), which may overlap with RETECO's posts. This does not break the project's leakage rules (no RETECO labels or dev data are used) but would favour B, which was rejected anyway.
 
 ### Resume point
 
-Branch `playground3`. Started 14:20, hard stop 18:20. Running: R3-B generation (TongSearch-QR-1.5B reasoned queries for all 1,730 train + dev queries into `cache/playground3/qr/`, about 75 min; rerunning the same command fills in only what is missing). Next: R3-E0 baseline on holdout, R3-B on holdout, then R3-A (throughput bench, choose K, encode the pool).
+Branch `playground3`. Started 14:20, hard stop 18:20. Done: R3-E0 (0.3858), R3-B (rejected, +0.0017; rewrites cached in `cache/playground3/qr/`). Running (15:49): R3-A throughput bench on 500 pool documents (`python -m reteco.playground.mxbai --bench 500`). Next: choose K, encode the pool (`--k K`, resumable shards in `cache/playground3/mxbai/`), write `configs/pg3_a.yaml`, judge on holdout. C is skipped (B rejected); D only if A also fails.
