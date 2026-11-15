@@ -32,8 +32,17 @@ PROMPTS = {
     "hyde": ("Below is a question someone posted on a Q&A forum. Write a short factual passage "
              "(about 80 words) that answers it, in the style of an encyclopedia or reference document. "
              "Mention the specific names, terms and dates involved. Output only the passage.\n\nPost:\n{post}"),
+    # round 3, R3-B: TongSearch-QR's own prompt (github.com/bigai-nlco/TongSearch-QR,
+    # scripts/evaluation/question_rewriting.py, no-think mode: no system prompt); the whole
+    # output is the reasoned query that BM25 searches with
+    "qr": ("Instructions:\n"
+           "1. Identify the essential problem.\n"
+           "2. Think step by step to reason and describe what information could be relevant and helpful "
+           "to address the questions in detail.\n"
+           "3. Draft an answer with as many thoughts as you have.\n"
+           "Query: {post}\n\n"),
 }
-MAX_NEW = {"query": 32, "hyde": 140}
+MAX_NEW = {"query": 32, "hyde": 140, "qr": 500}
 
 
 def cache_path(model: str, mode: str, split: str, domain: str, root: Path = CACHE) -> Path:
@@ -64,6 +73,7 @@ def main(argv=None) -> int:
     ap.add_argument("--max-input-tokens", type=int, default=384)
     ap.add_argument("--limit", type=int, default=0, help="timing: stop after this many new queries")
     ap.add_argument("--cache-dir", default=str(CACHE), help="write here instead (e.g. to compare a rebuild)")
+    ap.add_argument("--max-new", type=int, default=0, help="override the mode's max new tokens")
     args = ap.parse_args(argv)
 
     import torch
@@ -97,7 +107,7 @@ def main(argv=None) -> int:
                     t0 = time.perf_counter()
                     enc = tok([prompt(q.query) for q in chunk], return_tensors="pt", padding=True).to(dev)
                     with torch.inference_mode():
-                        out = model.generate(**enc, max_new_tokens=MAX_NEW[args.mode], do_sample=False,
+                        out = model.generate(**enc, max_new_tokens=args.max_new or MAX_NEW[args.mode], do_sample=False,
                                              pad_token_id=tok.pad_token_id)
                     gen = out[:, enc["input_ids"].shape[1]:].cpu()
                     share = (time.perf_counter() - t0) / len(chunk)  # batch wall time, spread evenly

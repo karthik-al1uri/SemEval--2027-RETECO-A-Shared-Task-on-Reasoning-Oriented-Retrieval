@@ -158,22 +158,31 @@ def rewrite_stage(cfg: dict, domains, splits, depth: int, timer: Timer, workers:
 
     rw = cfg["rewrite"]
     specs = rw["lists"]
-    texts = {(s["mode"], split): load_rewrites(rw["model"], s["mode"], split, domains, seconds=True)
-             for s in specs for split in splits}
+
+    def src(s):  # a list may name its own generator and cache (round 3: TongSearch-QR)
+        return (s.get("model", rw["model"]), s["mode"], s.get("cache_dir"))
+
+    texts = {}
+    for s in specs:
+        for split in splits:
+            m, mode, root = src(s)
+            kw = {"root": REPO_ROOT / root} if root else {}
+            texts[(src(s), split)] = load_rewrites(m, mode, split, domains, seconds=True, **kw)
     for split in splits:
-        for mode in {s["mode"] for s in specs}:
-            timer.add(f"llm_{split}", sum(sec for _, sec in texts[(mode, split)].values()))
+        for key in {src(s) for s in specs}:
+            timer.add(f"llm_{split}", sum(sec for _, sec in texts[(key, split)].values()))
     out = {s: [None] * len(specs) for s in splits}
     for i, s in enumerate(specs):
         for split in splits:
             out[split][i] = ({}, s["w"])
 
-    def rewritten(domain, split, mode):
+    def rewritten(domain, split, s):
         qs = load_queries(domain, split)
-        miss = [q.id for q in qs if q.id not in texts[(mode, split)]]
+        t = texts[(src(s), split)]
+        miss = [q.id for q in qs if q.id not in t]
         if miss:
-            raise KeyError(f"{len(miss)} {mode} rewrites missing for {domain}/{split}, e.g. {miss[0]}")
-        return [Query(q.id, texts[(mode, split)][q.id][0]) for q in qs]
+            raise KeyError(f"{len(miss)} {s['mode']} rewrites missing for {domain}/{split}, e.g. {miss[0]}")
+        return [Query(q.id, t[q.id][0]) for q in qs]
 
     sp = [(i, s) for i, s in enumerate(specs) if s["stage"] == "sparse"]
     if sp:
@@ -187,7 +196,7 @@ def rewrite_stage(cfg: dict, domains, splits, depth: int, timer: Timer, workers:
             weights = index.bm25(k1, b)
             for split in splits:
                 for i, s in sp:
-                    qs = rewritten(domain, split, s["mode"])
+                    qs = rewritten(domain, split, s)
                     t0 = time.perf_counter()
                     ranked = search(index, tokenize_queries(qs), k1, b, depth, None, weights=weights)
                     timer.add(f"rewrite_{split}", time.perf_counter() - t0)
@@ -209,7 +218,7 @@ def rewrite_stage(cfg: dict, domains, splits, depth: int, timer: Timer, workers:
             emb, doc_ids, _, _ = load_domain(dcfg, domain)
             for split in splits:
                 for i, s in dn:
-                    qs = rewritten(domain, split, s["mode"])
+                    qs = rewritten(domain, split, s)
                     t0 = time.perf_counter()
                     if s.get("encoder", "query") == "query":
                         q = encode_queries(qmodel, [x.query for x in qs], dcfg)
@@ -241,6 +250,36 @@ def fusion_stage(cfg: dict, sparse: dict | None, dense: dict | None, depth: int,
     else:
         fused = sparse if sparse is not None else dense
     return {q: _ordered(docs, depth) for q, docs in fused.items()}
+
+
+def rescore_stage(cfg: dict, cands: dict, split: str, timer: Timer, shared: dict) -> dict:
+    """Large bi-encoder scores for the fusion top k of every query (playground round 3, R3-A).
+
+    cfg["rescore"] = {"k": <pool depth>, "w": <RRF weight>}. Document and query embeddings come
+    from cache/playground3/mxbai (reteco.playground.mxbai); a candidate document missing from
+    the cache is encoded on the fly (document-side work, not timed). The query encoding time and
+    the scoring count as latency. Returns qid -> {docid: cosine}."""
+    from .playground import mxbai
+
+    k = cfg["rescore"]["k"]
+    if "mxbai" not in shared:
+        shared["mxbai"] = (mxbai.load_docs(), mxbai.load_queries_emb())
+    (row, emb), qemb = shared["mxbai"]
+    need = {d for v in cands.values() for d, _ in v[:k]} - set(row)
+    if need:
+        print(f"mxbai: encoding {len(need)} candidate documents not in the cache", flush=True)
+        mxbai.encode_docs(mxbai.load_model(), sorted(need), "extra")
+        shared["mxbai"] = (mxbai.load_docs(), qemb)
+        (row, emb), _ = shared["mxbai"]
+    out, secs = {}, 0.0
+    t0 = time.perf_counter()
+    for q, v in cands.items():
+        qv, s = qemb[q]
+        secs += s
+        dl = [d for d, _ in v[:k]]
+        out[q] = dict(zip(dl, (emb[[row[d] for d in dl]] @ qv).tolist()))
+    timer.add(f"mxbai_{split}", secs + time.perf_counter() - t0)
+    return out
 
 
 def rerank_stage(cfg: dict, cands: dict, split: str, timer: Timer, encoder=None):
@@ -356,6 +395,15 @@ def run_pipeline(cfg: dict, splits, domains, workers: int = 8, shared: dict | No
         if qids is not None:
             cands = {q: v for q, v in cands.items() if q in qids}
         timer.add(f"fusion_{split}", time.perf_counter() - t0)
+        if cfg.get("rescore") and sparse is not None and dense is not None:
+            # R3-A: the large bi-encoder's scores over the fusion top k join the RRF as one more list
+            mx = rescore_stage(cfg, cands, split, timer, shared)
+            t0 = time.perf_counter()
+            sub = lambda r: {q: r[q] for q in cands if q in r}  # noqa: E731
+            ex = [(sub(r), w) for r, w in (extra and extra[split]) or []]
+            cands = fusion_stage(cfg, sub(sparse[split]), sub(dense[split]), depth1,
+                                 ex + [(mx, cfg["rescore"]["w"])])
+            timer.add(f"fusion_{split}", time.perf_counter() - t0)
         if comp.get("rerank", True):
             scores, encoder = rerank_stage(cfg, cands, split, timer, encoder)
             shared["encoder"] = encoder

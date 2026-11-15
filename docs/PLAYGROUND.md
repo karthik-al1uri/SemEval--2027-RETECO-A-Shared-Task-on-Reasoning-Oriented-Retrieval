@@ -246,7 +246,7 @@ A second autonomous loop on branch `playground2` (from `main` at `da11bd9`), sta
 
 ### Resume point
 
-Branch `playground2`. **Round 2 is finished.** Champion: **R2-E6a** (`configs/pg2_e6a.yaml` = `configs/playground2_final.yaml`, holdout 0.3858, dev 0.3771, 2607 ms/query on dev). Dev rewrites are generated (`cache/llm_local/`). Done: R2-E0, R2-E3 (kept), R2-E1 (rejected), R2-E2 (rejected), R2-E4 (kept). Next: backlog items 4 (local LLM rewrites; Qwen2.5-1.5B/0.5B-Instruct are in the HF cache, `src/reteco/playground/llm_rewrite.py` and the `rewrite` hook in `reteco.pipeline` are written but not yet run), 5 (`src/reteco/playground/finetune_bienc.py`, written, not run) and 6.
+Branch `playground2`. **Round 2 is finished.** Champion: **R2-E6a** (`configs/pg2_e6a.yaml` = `configs/playground2_final.yaml`, holdout 0.3858, dev 0.3771, 2607 ms/query on dev). Dev rewrites are generated (`cache/llm_local/`). All experiments are logged above; nothing is pending.
 
 ### Reproduce (round 2)
 
@@ -284,3 +284,20 @@ Run after the merge with `python -m reteco.pipeline --config configs/final_r2.ya
 - **The fine-tuned cross-encoder is still the largest learned gain** (−0.020 without it). The fine-tuned query encoder again adds nothing on dev (−0.0003, and R@100 is higher without it).
 - **Two components no longer help on dev:** the temporal rescorer (+0.003 without it) and query cleaning for the cross-encoder (+0.0001). Both are single dev numbers inside the noise, and the system was not changed.
 - Latency: the LLM generation is 0.46 s and the second cross-encoder pass 1.03 s of the 2.6 s per query.
+
+## Round 3
+
+A third loop on branch `playground3` (from `main` at `605ca20`, 2026-11-15, hard limit 4 h: 14:20–18:20), starting from the round-2 champion `configs/final_r2.yaml` (= `pg2_e6a`). Same split, harness and keep rule as rounds 1–2 (holdout nDCG@10 ≥ champion + 0.003), except that **the latency cap is relaxed to 3 × the starting champion** (3 × 2573 = 7719 ms per query on the holdout), since the official evaluation is not timed. Hyperparameters are fixed in advance; dev is scored once at the end. Ids `R3-<letter>` follow the brief: A = large-encoder rescoring of the candidate pool (mxbai-embed-large-v1), B = trained query reasoner for BM25 (TongSearch-QR-1.5B), C = A + B, D = backup (cross-encoder max-pooling over document windows). Configs `configs/pg3_*.yaml`.
+
+### Experiments
+
+| id | experiment | holdout | Δ holdout | holdout w/o iota | ms/query | decision |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+
+### Notes per experiment
+
+### Decisions made
+
+### Resume point
+
+Branch `playground3`. Started 14:20, hard stop 18:20. Running: R3-B generation (TongSearch-QR-1.5B reasoned queries for all 1,730 train + dev queries into `cache/playground3/qr/`, about 75 min; rerunning the same command fills in only what is missing). Next: R3-E0 baseline on holdout, R3-B on holdout, then R3-A (throughput bench, choose K, encode the pool).
