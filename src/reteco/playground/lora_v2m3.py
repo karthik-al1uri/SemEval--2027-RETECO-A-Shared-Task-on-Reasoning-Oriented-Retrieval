@@ -16,9 +16,9 @@ tune_train queries, positives from qrels_train, hard negatives from the champion
 cross-encoder input (code, HTML, URLs, sign-offs dropped) and cut to 128 tokens; documents cut
 to 4000 characters and then truncated so the pair fills 512 tokens. lr 1e-4, 10% warmup then
 linear decay, 1 epoch, 4 groups per optimizer step (as round-1 E20), AdamW weight decay 0.01,
-grad-norm clip 1.0, seed 13. Memory: fp32 weights, gradient checkpointing, one group (8 pairs)
-per forward with gradient accumulation, MPS cache released every 10 steps, resumable state every
-200 steps. The adapter is saved under models/<name>/ (gitignored, outside cache/).
+grad-norm clip 1.0, seed 13. Memory: gradient checkpointing, one group (8 pairs) per forward with
+gradient accumulation, MPS cache released every --cache-every steps, resumable state every 200
+steps; --base-dtype bf16 keeps the frozen base weights in bf16 (LoRA and head stay fp32). The adapter is saved under models/<name>/ (gitignored, outside cache/).
 
 Third stage: the champion's final run (runs/<split>/final_r2.trec, written by the full
 pipeline) is re-ranked within its top K: new = 0.5 z(champion score) + 0.5 z(v2-m3 logit), z =
@@ -170,7 +170,7 @@ def train(args) -> int:
         opt.zero_grad()
         losses.append(step_loss)
         step += 1
-        if dev == "mps" and step % 10 == 0:
+        if dev == "mps" and step % args.cache_every == 0:
             torch.mps.empty_cache()
         if step % 200 == 0 and not args.max_steps:
             torch.save({"model": {k: v for k, v in model.state_dict().items() if "lora_" in k or "classifier" in k},
@@ -370,6 +370,7 @@ def main(argv=None) -> int:
     t.add_argument("--frac", type=float, default=1.0, help="fixed random fraction of the training queries")
     t.add_argument("--max-steps", type=int, default=0, help="smoke test: stop after this many steps")
     t.add_argument("--log-every", type=int, default=50)
+    t.add_argument("--cache-every", type=int, default=5, help="release the MPS cache every N steps")
     t.add_argument("--base-dtype", default="fp32", choices=["fp32", "bf16"],
                    help="dtype of the frozen base weights (bf16 implies autocast)")
     t.add_argument("--amp", action="store_true", help="bf16 autocast for the forward pass (weights stay fp32)")
