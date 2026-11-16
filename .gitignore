@@ -77,3 +77,10 @@ runs/*/*+rerank_temporal_*
 # Playground runs (train split, scored on tune/holdout)
 runs/*/pg_*
 runs/*/pg2_*
+
+# Round-4 LoRA adapters (rebuild with scripts/build_lora_v2m3.sh)
+models/
+
+# Round-4 playground runs
+runs/*/pg3_*
+runs/*/pg4_*

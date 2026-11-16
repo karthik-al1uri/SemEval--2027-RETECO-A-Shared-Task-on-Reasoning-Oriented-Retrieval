@@ -284,3 +284,34 @@ Run after the merge with `python -m reteco.pipeline --config configs/final_r2.ya
 - **The fine-tuned cross-encoder is still the largest learned gain** (−0.020 without it). The fine-tuned query encoder again adds nothing on dev (−0.0003, and R@100 is higher without it).
 - **Two components no longer help on dev:** the temporal rescorer (+0.003 without it) and query cleaning for the cross-encoder (+0.0001). Both are single dev numbers inside the noise, and the system was not changed.
 - Latency: the LLM generation is 0.46 s and the second cross-encoder pass 1.03 s of the 2.6 s per query.
+
+## Round 4
+
+A fourth loop on branch `playground4` (from `main` at `605ca20`, 2026-11-15 from 20:07, hard limit 4 h), starting from the champion `configs/final_r2.yaml` (holdout 0.3858, 2573 ms/query). Round 3 (branch `playground3`, not merged) kept nothing, so `final_r2` is still the champion. Same split and keep rule as before: holdout nDCG@10 ≥ champion + 0.003; the latency cap is 3 × 2573 = 7719 ms. Models are trained on tune_train and checked on tune_val; dev is not touched until the end. Rows `R4-*` in `results/playground.csv`.
+
+**Question:** does a much stronger cross-encoder, BAAI/bge-reranker-v2-m3 (XLM-RoBERTa large, 568M parameters), fine-tuned with LoRA, help as a third stage on top of `final_r2`? The evidence: another RETECO participant fine-tuned v2-m3 on the train queries and gained +0.033 over its zero-shot version. Full fine-tuning of larger models ran out of memory on this 16 GB M4 in round 2, so the adapter is LoRA.
+
+**Design, fixed in advance** (`src/reteco/playground/lora_v2m3.py`):
+
+- **Model:** LoRA (peft) rank 16, alpha 32, dropout 0.1 on every layer's attention query, key, value and attention-output dense; the classification head trained fully; base weights frozen. 4.2M trainable parameters (0.73%).
+- **Training data:** the round-1 recipe (`finetune_ce.build_examples`): tune_train queries, positives from qrels_train, 7 hard negatives per positive from the champion's fusion top 200 with near-copies of gold excluded. Queries cleaned like the cross-encoder input and cut to 128 tokens; documents cut to 4000 characters, then truncated so each pair fills 512 tokens. Listwise softmax over 1 positive + 7 negatives. lr 1e-4, 10% warmup then linear decay, 1 epoch, 4 groups per optimizer step (as round-1 E20), seed 13.
+- **Memory:** fp32, gradient checkpointing, one group (8 pairs) per forward pass with gradient accumulation, MPS cache released every 10 steps, a resumable state every 200 steps.
+- **Third stage:** v2-m3 rescores the champion's final top K (`runs/<split>/final_r2.trec`). The new score is 0.5 · z(champion score) + 0.5 · z(v2-m3 logit), with per-query z-scores over the top K; documents below K keep the champion's order.
+
+### Experiments
+
+| id | experiment | tune_val | holdout | Δ holdout | holdout w/o iota | ms/query | decision |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| R4-E0 | baseline: `final_r2` | | 0.3858 | | 0.3541 | 2573 | champion |
+
+### Decisions made
+
+1. **The champion's final score is the score in its run file.** The near-duplicate stage, the pipeline's last step, writes rank scores (100, 99, … 1), so z(champion) over the top K is a linear function of rank. The third stage reads the committed `runs/{train,dev}/final_r2.trec` instead of re-running the pipeline. `runs/train/final_r2.trec` reproduces the holdout score exactly (0.3858). Latency = the champion's measured latency + the v2-m3 time per query.
+2. **K = 30.** Measured zero-shot scoring throughput: 9.5 pairs/s (fp16 on MPS, batches of 16, 1,200 pairs from 24 holdout queries). Holdout + dev (762 queries) would take 27 / 40 / 67 min at K 20 / 30 / 50. K 50 is over the ~60 min target and also over the latency cap (2573 + 5274 ms > 7719 ms), so K = 30 (~3.2 s per query, ~5.8 s in total).
+3. **Training on a fixed random 60% of tune_train (464 of 774 queries, seed 13).** The 20-step smoke test ran at 19.6 s per step (4 groups = 32 pairs), with 3–4 GB of MPS memory and 50% of system memory free. The full epoch is 702 steps, about 230 min, so the brief's fallback applies. Two speed-ups were tried for 10 steps each without changing any hyperparameter: bf16 autocast (19.5 s per step) and bf16 frozen base weights with fp32 LoRA and head (19.2 s per step). Neither helped, so training stays fp32. The 60% epoch is still about 136 min, over the brief's 90-min target. I kept the brief's 60% rather than picking a smaller fraction, because it still fits the 4 h limit with the documentation written during training. This leaves no time for step 4, retraining on all of tune.
+4. **The LoRA target "attention output dense"** is `attention.output.dense` in each layer (regex `.*\.attention\.(self\.(query|key|value)|output\.dense)$`), not the feed-forward output `output.dense`, nor the classification head's `classifier.dense`. The head is trained fully through `modules_to_save`.
+5. **Hard negatives come from the round-1 code unchanged.** `build_examples` fuses the champion's BM25 and dense lists (k 20, w_dense 0.5) but not its two query-rewrite lists. That is the round-1 code the brief asks to reuse, and the top-200 pools differ only slightly.
+
+### Resume point
+
+Branch `playground4`. Training `models/lora_v2m3` (started 20:31, ~136 min; resumable state in `cache/playground4/train/lora_v2m3/resume.pt` every 200 steps; rerun `scripts/build_lora_v2m3.sh` to continue). Next: zero-shot tune_val (`python -m reteco.playground.lora_v2m3 score --qset tune_val --k 30`), then LoRA tune_val (`--adapter models/lora_v2m3`), then holdout if LoRA beats zero-shot on tune_val.
