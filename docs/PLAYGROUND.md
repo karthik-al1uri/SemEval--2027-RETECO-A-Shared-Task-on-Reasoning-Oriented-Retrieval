@@ -1,5 +1,21 @@
 # Playground: autonomous improvement loop on the final system
 
+## Round 4 summary
+
+**A neutral/negative result, not a finding.** Round 4 (branch `playground4`, 2026-11-15, 20:07–23:20 of a 4 h limit) tested whether a much stronger cross-encoder helps. BAAI/bge-reranker-v2-m3 (XLM-RoBERTa large) was fine-tuned with LoRA on train and used as a third stage that re-ranks the champion `final_r2`'s top 30. **It was rejected on holdout and nothing was kept**, so dev was not scored and there is no dev CI. The champion stays `final_r2`. Details: [Round 4](#round-4).
+
+| | tune_val | holdout | Δ holdout | w/o iota | ms/query |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| `final_r2` (champion) | 0.4224 (in-sample) | **0.3858** | | 0.3541 | 2573 |
+| + zero-shot v2-m3 (reference) | 0.3480 | | | | 5928 |
+| + LoRA v2-m3 | 0.3756 | 0.3765 | −0.0093 | 0.3561 (+0.0019) | 5744 |
+
+- **LoRA fine-tuning helped v2-m3 itself:** +0.028 over zero-shot on tune_val, close to the other participant's +0.033. **It did not beat the champion:** holdout −0.0093 (CI [−0.045, +0.023]).
+- **Mixed per-query evidence.** 94 holdout queries improve and 53 get worse, and averaged over queries the change is +0.031: history +0.059 over 112 queries, economics +0.090, cardano +0.108. The macro loss comes from four small-domain queries: two in quant, one in iota, one in workplace. The rule uses the macro, so it is rejected. A version trained on all of tune, or judged on dev, might come out differently, but this round cannot show that.
+- **Compute limited the test.** On the 16 GB M4, training ran at ~18.5 s per step in any precision. The adapter was trained on only **40% of tune_train** (88 min) instead of all of it (~230 min), and step 4 (retraining on all of tune) did not fit. A first 60% run was stopped after it appeared to stall under memory pressure (decisions 3 and 6).
+- The adapter is saved in `models/lora_v2m3/` (gitignored) with `scripts/build_lora_v2m3.sh` to rebuild it.
+- Round 3 (branch `playground3`, not merged) also kept nothing.
+
 ## Round 2 summary
 
 > **Merged into `main` on 2026-11-15, without replacing `final`.** The round-2 champion is kept as `final_r2` (`configs/final_r2.yaml`, runs `runs/{train,dev}/final_r2.trec`, the same ranking as `playground2_final`). It is not significantly better than `final` on dev (p = 0.27) and is 2.3× slower, so **`final` stays the main system**. Build the round-1 fine-tuned models with `scripts/build_finetuned_models.sh` and the Qwen rewrites with `scripts/build_rewrites.sh` first. Its leave-one-out ablation on dev is `results/ablation_final_r2.csv` ([below](#ablation-of-final_r2-dev-resultsablation_final_r2csv)).
@@ -296,13 +312,24 @@ A fourth loop on branch `playground4` (from `main` at `605ca20`, 2026-11-15 from
 - **Model:** LoRA (peft) rank 16, alpha 32, dropout 0.1 on every layer's attention query, key, value and attention-output dense; the classification head trained fully; base weights frozen. 4.2M trainable parameters (0.73%).
 - **Training data:** the round-1 recipe (`finetune_ce.build_examples`): tune_train queries, positives from qrels_train, 7 hard negatives per positive from the champion's fusion top 200 with near-copies of gold excluded. Queries cleaned like the cross-encoder input and cut to 128 tokens; documents cut to 4000 characters, then truncated so each pair fills 512 tokens. Listwise softmax over 1 positive + 7 negatives. lr 1e-4, 10% warmup then linear decay, 1 epoch, 4 groups per optimizer step (as round-1 E20), seed 13.
 - **Memory:** gradient checkpointing, one group (8 pairs) per forward pass with gradient accumulation, the MPS cache released periodically, a resumable state every 200 steps. The run that finished used frozen base weights in bf16 with fp32 LoRA and head (decision 3).
+- **Gate (step 2):** LoRA must beat zero-shot v2-m3 on tune_val in the same setup, otherwise no holdout run.
 - **Third stage:** v2-m3 rescores the champion's final top K (`runs/<split>/final_r2.trec`). The new score is 0.5 · z(champion score) + 0.5 · z(v2-m3 logit), with per-query z-scores over the top K; documents below K keep the champion's order.
 
 ### Experiments
 
 | id | experiment | tune_val | holdout | Δ holdout | holdout w/o iota | ms/query | decision |
 | --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
-| R4-E0 | baseline: `final_r2` | | 0.3858 | | 0.3541 | 2573 | champion |
+| R4-E0 | baseline: `final_r2` | 0.4224 (in-sample) | 0.3858 | | 0.3541 | 2573 | champion |
+| R4-Z | zero-shot v2-m3 third stage (reference) | 0.3480 | not scored | | | 5928 | reference |
+| R4-E1 | LoRA v2-m3 third stage (40% of tune_train) | 0.3756 | 0.3765 | −0.0093 | 0.3561 | 5744 | rejected |
+
+### Notes per experiment
+
+- **R4-Z, zero-shot reference (step 1).** Untrained v2-m3 in the third-stage setup on tune_val: **0.3480** vs the champion's 0.4224. The champion's number is in-sample, since its cross-encoder and query encoder were trained on all of tune. On its own, v2-m3 re-ranks the champion's top 30 at only 0.2429. The scores were checked: no NaN, logits from −10.9 to +8.5, a median per-query standard deviation of 2.2. So off the shelf, the 568M multilingual reranker is a much weaker ranker of these StackExchange posts than the 22M MiniLM fine-tuned on them. I also computed one number for diagnosis only, which was not used for any choice: at weight 0.25, zero-shot reaches 0.3783.
+- **R4-E1, LoRA v2-m3 (steps 2–3).** Trained on a fixed 40% of tune_train (310 queries, 1,125 groups, 282 steps, 88 min). Loss fell from 2.05 at step 25 to about 1.4, where ln 8 = 2.08 is chance among the 8 documents. On tune_val, **0.3756 vs zero-shot 0.3480 (+0.028)**, close to the other participant's +0.033 over zero-shot. On its own it re-ranks the top 30 at 0.3031 (zero-shot 0.2429). The gate passed, so it was judged on holdout: **0.3765, −0.0093** vs 0.3858 (CI [−0.045, +0.023]), +0.0019 without iota, both under the +0.003 bar. Rejected. Latency 5744 ms per query (2.2×), under the cap.
+  - **The per-query picture is better than the macro one:** 94 queries better, 53 worse, 96 unchanged; averaged over queries, **+0.031**. History (112 holdout queries) gains +0.059, economics +0.090, cardano +0.108 and hsm +0.026. The macro loss comes from four queries in small domains: two in quant (−0.64, −0.32; quant −0.192 over its 5 queries), iota's second query (−0.29; iota −0.144) and one in workplace (−0.49; workplace −0.059).
+  - The keep rule uses the macro over the 13 domains, as the task metric does, so the decision stands. Stated as a hypothesis for a later round, not a result: the stronger model helps on the large domains and hurts a few small-domain queries.
+- **Steps 4 and dev not run.** Nothing was kept, so there is no retrain on all of tune (step 4, for which there was no time anyway) and no dev comparison (the brief scores dev only if something was kept).
 
 ### Decisions made
 
@@ -316,6 +343,21 @@ A fourth loop on branch `playground4` (from `main` at `605ca20`, 2026-11-15 from
 
 6. **A false stall alarm on the second run.** At 21:34 its log still ended at step 50, and the process was in uninterruptible wait at ~3% CPU with the GPU at 97%. Per-process GPU time (`ioreg`) also showed the system video decoder (`VTDecoderXPCService`) accumulating GPU time. I wrongly concluded that video playback was starving the job and sent a desktop notification saying so. Steps 75 and 100 then appeared with an unchanged average of 18.4 s per step, so the run had never slowed. Its log lines had only reached the background task's output file late, and low CPU with a busy GPU is normal for this GPU-bound job. A correction notification followed. The job was never touched. **This weakens the diagnosis of the first run** (decision 3): its "no step 50 after 31 min" may also be partly log delay. But that run held 6.5 GB vs 2.2 GB now and swap grew while it ran, so memory thrashing is still the likely cause. The deadline rule set at 21:40, before any result, stays: if training has not finished by 23:20, it is stopped and R4-E1 is logged as not completed within the 4 h limit. If it finishes in time: zero-shot tune_val, then LoRA tune_val, then holdout if the gate passes, then dev only if something was kept and the dev runs fit before 00:07.
 
+7. **Rejected by the macro despite the per-query gain.** R4-E1 improves the query-averaged nDCG@10 by +0.031 with 94 better / 53 worse, but the keep rule, fixed in advance, uses the 13-domain macro, which falls by 0.0093. I applied the rule as written. I did not score dev to "check" the rejected candidate, since the brief scores dev only if something is kept, and nothing was re-weighted after seeing holdout.
+8. **Latency bookkeeping.** The script adds the v2-m3 time per query to the champion's latency in `runs/train/final_r2.meta.json` (2604 ms), so R4-E1's 5744 ms is slightly conservative compared with the 2573 ms holdout figure used for the cap (7719 ms). Either way it is under the cap.
+
 ### Resume point
 
-Branch `playground4`. Training `models/lora_v2m3` (40% of tune_train, bf16 base; started 21:04, ~92 min of compute, step 100 at ~21:36; resumable state in `cache/playground4/train/lora_v2m3/resume.pt` every 200 steps; continue with `python -m reteco.playground.lora_v2m3 train --name lora_v2m3 --frac 0.4 --base-dtype bf16`). Next: zero-shot tune_val (`python -m reteco.playground.lora_v2m3 score --qset tune_val --k 30`), then LoRA tune_val (`--adapter models/lora_v2m3`), then holdout if LoRA beats zero-shot on tune_val.
+Branch `playground4`. **Round 4 is finished.** No change kept; the champion stays `final_r2` (holdout 0.3858, dev 0.3771). Adapter in `models/lora_v2m3/` (gitignored; rebuild with `scripts/build_lora_v2m3.sh`, ~90 min). v2-m3 scores are cached in `cache/playground4/scores/{zeroshot,lora_v2m3}/train.jsonl` (tune_val and holdout queries only).
+
+### Reproduce (round 4)
+
+```
+source .venv-dense/bin/activate && export PYTHONPATH="$PWD/src"   # needs peft (pip install peft)
+python -m reteco.playground.lora_v2m3 bench --n 24                                   # throughput -> K
+python -m reteco.playground.lora_v2m3 score --qset tune_val --k 30                   # R4-Z zero-shot reference
+scripts/build_lora_v2m3.sh                                                           # train the adapter (~90 min)
+python -m reteco.playground.lora_v2m3 score --qset tune_val --k 30 --adapter models/lora_v2m3
+python -m reteco.playground.lora_v2m3 score --qset holdout --k 30 --adapter models/lora_v2m3 --name pg4_lora
+python -m reteco.playground.compare runs/train/final_r2.trec runs/train/pg4_lora.trec
+```
