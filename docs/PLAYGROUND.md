@@ -2,7 +2,7 @@
 
 ## Round 4 summary
 
-**A neutral/negative result, not a finding.** Round 4 (branch `playground4`, 2026-11-15, 20:07–23:20 of a 4 h limit) tested whether a much stronger cross-encoder helps. BAAI/bge-reranker-v2-m3 (XLM-RoBERTa large) was fine-tuned with LoRA on train and used as a third stage that re-ranks the champion `final_r2`'s top 30. **It was rejected on holdout and nothing was kept**, so dev was not scored and there is no dev CI. The champion stays `final_r2`. Details: [Round 4](#round-4).
+**A neutral/negative result, not a finding.** Round 4 (branch `playground4`, 2026-11-15, 20:07–23:10 of a 4 h limit) tested whether a much stronger cross-encoder helps. BAAI/bge-reranker-v2-m3 (XLM-RoBERTa large) was fine-tuned with LoRA on train and used as a third stage that re-ranks the champion `final_r2`'s top 30. **It was rejected on holdout and nothing was kept**, so dev was not scored and there is no dev CI. The champion stays `final_r2`. Details: [Round 4](#round-4).
 
 | | tune_val | holdout | Δ holdout | w/o iota | ms/query |
 | --- | ---: | ---: | ---: | ---: | ---: |
