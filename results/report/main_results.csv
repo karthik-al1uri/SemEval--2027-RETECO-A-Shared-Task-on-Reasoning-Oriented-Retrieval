@@ -1,0 +1,8 @@
+system,description,train_ndcg@10,train_in_sample,dev_ndcg@10,dev_ndcg@10_no_iota,dev_recall@100,dev_ratio_to_baseline_0.1148,latency_ms_per_query,latency_source,config
+bm25,"BM25 (official baseline, k1 0.9 b 0.4)",0.1076,no,0.1148,0.0968,0.4045,1.00,,not measured,configs/bm25.yaml
+sparse_best,tuned BM25,0.2435,no,0.2541,0.2321,0.6531,2.21,4.2,stage timings of the final_v1 pipeline (docs/RERANK.md),configs/sparse_best.yaml
+dense_best,bge-small dense,0.2261,no,0.2765,0.2401,0.6259,2.41,11.7,stage timings of the final_v1 pipeline (docs/RERANK.md),configs/dense_best.yaml
+hybrid_best,sparse + dense RRF,0.2804,no,0.3189,0.2907,0.7158,2.78,17.7,stage timings of the final_v1 pipeline (docs/RERANK.md),configs/dense_hybrid_best.yaml
+final_v1,hybrid + MiniLM CE + temporal + dedup (before playground),0.3025,no,0.3403,0.3105,0.7436,2.96,1099.7,dev .meta.json (whole pipeline),configs/final_v1.yaml
+final,final system (playground round 1),0.4219,yes,0.3679,0.3457,0.7397,3.20,1110.9,dev .meta.json (whole pipeline),configs/final.yaml
+final_r2,final + LLM rewrites + 2nd CE view (playground round 2),0.4319,yes,0.3771,0.3520,0.7551,3.29,2605.8,dev .meta.json (whole pipeline),configs/final_r2.yaml

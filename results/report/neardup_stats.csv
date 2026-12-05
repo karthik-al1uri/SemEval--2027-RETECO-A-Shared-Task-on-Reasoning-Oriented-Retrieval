@@ -1,0 +1,141 @@
+system,stage,run,domain,queries,top10_slots,strict_dups,shingle_dups,strict_share,shingle_share,queries_with_dup_share
+bm25,full,bm25,bitcoin,30,300,1,31,0.0033,0.1033,0.5667
+bm25,full,bm25,cardano,15,150,3,8,0.0200,0.0533,0.4667
+bm25,full,bm25,economics,25,250,0,8,0.0000,0.0320,0.2800
+bm25,full,bm25,genealogy,35,350,2,13,0.0057,0.0371,0.1714
+bm25,full,bm25,history,240,2400,24,104,0.0100,0.0433,0.2375
+bm25,full,bm25,hsm,45,450,1,11,0.0022,0.0244,0.1333
+bm25,full,bm25,iota,3,30,0,2,0.0000,0.0667,0.3333
+bm25,full,bm25,law,11,110,0,13,0.0000,0.1182,0.6364
+bm25,full,bm25,monero,19,190,2,6,0.0105,0.0316,0.2632
+bm25,full,bm25,politics,45,450,1,12,0.0022,0.0267,0.1778
+bm25,full,bm25,quant,10,100,0,12,0.0000,0.1200,0.4000
+bm25,full,bm25,travel,30,300,3,8,0.0100,0.0267,0.2333
+bm25,full,bm25,workplace,11,110,0,2,0.0000,0.0182,0.1818
+bm25,full,bm25,all,519,5190,37,230,0.0071,0.0443,0.2582
+sparse_best,full,sparse_best,bitcoin,30,300,16,44,0.0533,0.1467,0.7000
+sparse_best,full,sparse_best,cardano,15,150,2,7,0.0133,0.0467,0.4000
+sparse_best,full,sparse_best,economics,25,250,6,17,0.0240,0.0680,0.4400
+sparse_best,full,sparse_best,genealogy,35,350,10,24,0.0286,0.0686,0.3143
+sparse_best,full,sparse_best,history,240,2400,168,323,0.0700,0.1346,0.6708
+sparse_best,full,sparse_best,hsm,45,450,4,13,0.0089,0.0289,0.1778
+sparse_best,full,sparse_best,iota,3,30,0,1,0.0000,0.0333,0.3333
+sparse_best,full,sparse_best,law,11,110,4,7,0.0364,0.0636,0.5455
+sparse_best,full,sparse_best,monero,19,190,15,17,0.0789,0.0895,0.6842
+sparse_best,full,sparse_best,politics,45,450,2,9,0.0044,0.0200,0.2000
+sparse_best,full,sparse_best,quant,10,100,3,5,0.0300,0.0500,0.4000
+sparse_best,full,sparse_best,travel,30,300,21,29,0.0700,0.0967,0.6000
+sparse_best,full,sparse_best,workplace,11,110,0,3,0.0000,0.0273,0.2727
+sparse_best,full,sparse_best,all,519,5190,251,499,0.0484,0.0961,0.5241
+dense_best,full,dense_best,bitcoin,30,300,17,41,0.0567,0.1367,0.6667
+dense_best,full,dense_best,cardano,15,150,7,15,0.0467,0.1000,0.6667
+dense_best,full,dense_best,economics,25,250,11,15,0.0440,0.0600,0.5600
+dense_best,full,dense_best,genealogy,35,350,10,18,0.0286,0.0514,0.2857
+dense_best,full,dense_best,history,240,2400,257,396,0.1071,0.1650,0.8083
+dense_best,full,dense_best,hsm,45,450,8,17,0.0178,0.0378,0.2889
+dense_best,full,dense_best,iota,3,30,0,1,0.0000,0.0333,0.3333
+dense_best,full,dense_best,law,11,110,2,6,0.0182,0.0545,0.4545
+dense_best,full,dense_best,monero,19,190,11,15,0.0579,0.0789,0.5263
+dense_best,full,dense_best,politics,45,450,14,18,0.0311,0.0400,0.3333
+dense_best,full,dense_best,quant,10,100,4,5,0.0400,0.0500,0.5000
+dense_best,full,dense_best,travel,30,300,25,33,0.0833,0.1100,0.6333
+dense_best,full,dense_best,workplace,11,110,3,4,0.0273,0.0364,0.1818
+dense_best,full,dense_best,all,519,5190,369,584,0.0711,0.1125,0.6127
+hybrid_best,full,hybrid_best,bitcoin,30,300,15,38,0.0500,0.1267,0.7000
+hybrid_best,full,hybrid_best,cardano,15,150,4,7,0.0267,0.0467,0.3333
+hybrid_best,full,hybrid_best,economics,25,250,6,15,0.0240,0.0600,0.4400
+hybrid_best,full,hybrid_best,genealogy,35,350,12,22,0.0343,0.0629,0.3429
+hybrid_best,full,hybrid_best,history,240,2400,202,327,0.0842,0.1363,0.7292
+hybrid_best,full,hybrid_best,hsm,45,450,4,12,0.0089,0.0267,0.2667
+hybrid_best,full,hybrid_best,iota,3,30,0,1,0.0000,0.0333,0.3333
+hybrid_best,full,hybrid_best,law,11,110,5,9,0.0455,0.0818,0.5455
+hybrid_best,full,hybrid_best,monero,19,190,13,17,0.0684,0.0895,0.5789
+hybrid_best,full,hybrid_best,politics,45,450,7,12,0.0156,0.0267,0.2222
+hybrid_best,full,hybrid_best,quant,10,100,4,5,0.0400,0.0500,0.4000
+hybrid_best,full,hybrid_best,travel,30,300,24,34,0.0800,0.1133,0.6667
+hybrid_best,full,hybrid_best,workplace,11,110,1,2,0.0091,0.0182,0.1818
+hybrid_best,full,hybrid_best,all,519,5190,297,501,0.0572,0.0965,0.5588
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,bitcoin,30,300,13,44,0.0433,0.1467,0.6667
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,cardano,15,150,3,6,0.0200,0.0400,0.2667
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,economics,25,250,7,16,0.0280,0.0640,0.4800
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,genealogy,35,350,12,20,0.0343,0.0571,0.2857
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,history,240,2400,221,361,0.0921,0.1504,0.7792
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,hsm,45,450,7,13,0.0156,0.0289,0.2000
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,iota,3,30,0,2,0.0000,0.0667,0.6667
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,law,11,110,4,8,0.0364,0.0727,0.5455
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,monero,19,190,11,16,0.0579,0.0842,0.6316
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,politics,45,450,11,16,0.0244,0.0356,0.3556
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,quant,10,100,4,6,0.0400,0.0600,0.5000
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,travel,30,300,23,33,0.0767,0.1100,0.6333
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,workplace,11,110,2,3,0.0182,0.0273,0.2727
+final_v1,before demotion,rerank_minilm_interp+rerank_temporal_fit_present,all,519,5190,318,544,0.0613,0.1048,0.5877
+final_v1,full,final_v1,bitcoin,30,300,0,3,0.0000,0.0100,0.1000
+final_v1,full,final_v1,cardano,15,150,0,1,0.0000,0.0067,0.0667
+final_v1,full,final_v1,economics,25,250,0,0,0.0000,0.0000,0.0000
+final_v1,full,final_v1,genealogy,35,350,0,1,0.0000,0.0029,0.0286
+final_v1,full,final_v1,history,240,2400,0,31,0.0000,0.0129,0.1083
+final_v1,full,final_v1,hsm,45,450,0,2,0.0000,0.0044,0.0444
+final_v1,full,final_v1,iota,3,30,0,0,0.0000,0.0000,0.0000
+final_v1,full,final_v1,law,11,110,0,0,0.0000,0.0000,0.0000
+final_v1,full,final_v1,monero,19,190,0,1,0.0000,0.0053,0.0526
+final_v1,full,final_v1,politics,45,450,0,1,0.0000,0.0022,0.0222
+final_v1,full,final_v1,quant,10,100,0,0,0.0000,0.0000,0.0000
+final_v1,full,final_v1,travel,30,300,0,2,0.0000,0.0067,0.0333
+final_v1,full,final_v1,workplace,11,110,0,0,0.0000,0.0000,0.0000
+final_v1,full,final_v1,all,519,5190,0,42,0.0000,0.0081,0.0694
+final,before demotion,final_no_dedup,bitcoin,30,300,15,35,0.0500,0.1167,0.6667
+final,before demotion,final_no_dedup,cardano,15,150,3,5,0.0200,0.0333,0.2667
+final,before demotion,final_no_dedup,economics,25,250,5,11,0.0200,0.0440,0.3200
+final,before demotion,final_no_dedup,genealogy,35,350,6,12,0.0171,0.0343,0.1714
+final,before demotion,final_no_dedup,history,240,2400,153,269,0.0638,0.1121,0.6458
+final,before demotion,final_no_dedup,hsm,45,450,1,6,0.0022,0.0133,0.1111
+final,before demotion,final_no_dedup,iota,3,30,0,2,0.0000,0.0667,0.6667
+final,before demotion,final_no_dedup,law,11,110,6,8,0.0545,0.0727,0.5455
+final,before demotion,final_no_dedup,monero,19,190,12,13,0.0632,0.0684,0.4737
+final,before demotion,final_no_dedup,politics,45,450,1,1,0.0022,0.0022,0.0222
+final,before demotion,final_no_dedup,quant,10,100,2,3,0.0200,0.0300,0.3000
+final,before demotion,final_no_dedup,travel,30,300,22,29,0.0733,0.0967,0.6333
+final,before demotion,final_no_dedup,workplace,11,110,6,7,0.0545,0.0636,0.3636
+final,before demotion,final_no_dedup,all,519,5190,232,401,0.0447,0.0773,0.4663
+final,full,final,bitcoin,30,300,0,3,0.0000,0.0100,0.1000
+final,full,final,cardano,15,150,0,0,0.0000,0.0000,0.0000
+final,full,final,economics,25,250,0,0,0.0000,0.0000,0.0000
+final,full,final,genealogy,35,350,0,0,0.0000,0.0000,0.0000
+final,full,final,history,240,2400,0,24,0.0000,0.0100,0.1000
+final,full,final,hsm,45,450,0,2,0.0000,0.0044,0.0444
+final,full,final,iota,3,30,0,0,0.0000,0.0000,0.0000
+final,full,final,law,11,110,0,0,0.0000,0.0000,0.0000
+final,full,final,monero,19,190,0,1,0.0000,0.0053,0.0526
+final,full,final,politics,45,450,0,0,0.0000,0.0000,0.0000
+final,full,final,quant,10,100,0,0,0.0000,0.0000,0.0000
+final,full,final,travel,30,300,0,3,0.0000,0.0100,0.0667
+final,full,final,workplace,11,110,0,0,0.0000,0.0000,0.0000
+final,full,final,all,519,5190,0,33,0.0000,0.0064,0.0617
+final_r2,before demotion,final_r2_no_dedup,bitcoin,30,300,19,37,0.0633,0.1233,0.6667
+final_r2,before demotion,final_r2_no_dedup,cardano,15,150,4,7,0.0267,0.0467,0.3333
+final_r2,before demotion,final_r2_no_dedup,economics,25,250,5,9,0.0200,0.0360,0.2800
+final_r2,before demotion,final_r2_no_dedup,genealogy,35,350,6,11,0.0171,0.0314,0.2000
+final_r2,before demotion,final_r2_no_dedup,history,240,2400,163,296,0.0679,0.1233,0.6875
+final_r2,before demotion,final_r2_no_dedup,hsm,45,450,3,8,0.0067,0.0178,0.1556
+final_r2,before demotion,final_r2_no_dedup,iota,3,30,0,2,0.0000,0.0667,0.6667
+final_r2,before demotion,final_r2_no_dedup,law,11,110,7,9,0.0636,0.0818,0.5455
+final_r2,before demotion,final_r2_no_dedup,monero,19,190,9,11,0.0474,0.0579,0.4211
+final_r2,before demotion,final_r2_no_dedup,politics,45,450,2,2,0.0044,0.0044,0.0444
+final_r2,before demotion,final_r2_no_dedup,quant,10,100,4,6,0.0400,0.0600,0.5000
+final_r2,before demotion,final_r2_no_dedup,travel,30,300,28,36,0.0933,0.1200,0.6667
+final_r2,before demotion,final_r2_no_dedup,workplace,11,110,6,6,0.0545,0.0545,0.3636
+final_r2,before demotion,final_r2_no_dedup,all,519,5190,256,440,0.0493,0.0848,0.4971
+final_r2,full,final_r2,bitcoin,30,300,0,2,0.0000,0.0067,0.0667
+final_r2,full,final_r2,cardano,15,150,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,economics,25,250,0,1,0.0000,0.0040,0.0400
+final_r2,full,final_r2,genealogy,35,350,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,history,240,2400,0,32,0.0000,0.0133,0.1333
+final_r2,full,final_r2,hsm,45,450,0,2,0.0000,0.0044,0.0444
+final_r2,full,final_r2,iota,3,30,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,law,11,110,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,monero,19,190,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,politics,45,450,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,quant,10,100,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,travel,30,300,0,3,0.0000,0.0100,0.0667
+final_r2,full,final_r2,workplace,11,110,0,0,0.0000,0.0000,0.0000
+final_r2,full,final_r2,all,519,5190,0,40,0.0000,0.0077,0.0751

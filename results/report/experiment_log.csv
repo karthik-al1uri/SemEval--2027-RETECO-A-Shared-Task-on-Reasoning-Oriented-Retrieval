@@ -1,0 +1,32 @@
+round,id,date,idea,holdout_ndcg@10,holdout_delta,holdout_no_iota,latency_ms_per_query,decision,short_reason,config_or_command
+1,E0,2026-11-10,baseline: final system,0.3155,+0.0000,0.2805,1100.4,CHAMPION,starting point,configs/final.yaml
+1,E1,2026-11-10,fine-tuned MiniLM cross-encoder,0.3392,+0.0237,0.3188,1112.7,KEPT,"+0.0237 >= +0.003 (CI [+0.002,+0.050], 104 better/33 worse)",configs/pg_e1.yaml
+1,E2,2026-11-10,per-domain interpolation weight,0.3349,-0.0043,0.3142,1112,REJECTED,"holdout -0.0043 (CI [-0.012,+0.003])",configs/pg_e2.yaml (not committed)
+1,E4,2026-11-10,"three-way RRF of sparse, dense and cross-encoder ranks",0.3406,+0.0014,0.3189,1111,REJECTED,+0.0014 < +0.003,configs/pg_e4.yaml (not committed)
+1,E12,2026-11-10,reranking depth with the fine-tuned CE (own idea),not scored,,,d300 ~1650 (est.),REJECTED,"tuning kept depth 200: d300 is within 0.001 of d200 on tune_val (rule from docs/RERANK.md: ties go to the cheaper depth), so there was no change to judge on holdout",-
+1,E9,2026-11-10,re-tune temporal and dedup on top of E1 (own idea),0.3324,-0.0068,0.3115,1112.4,REJECTED,holdout -0.0068: the large temporal grid overfits 194 tune_val queries (quant 0.314 -> 0.214),configs/pg_e9.yaml (not committed)
+1,E5,2026-11-10,re-tune fusion k / w_dense with the reranker on top,0.3446,+0.0054,0.3121,1113.8,KEPT,"+0.0054 >= +0.003 by the rule, BUT the gain is all iota (2 queries, +0.151)",configs/pg_e5.yaml
+1,E8,2026-11-10,"fine-tuned bge-small query encoder, frozen doc embeddings (own idea)",0.3505,+0.0060,0.3185,1119.9,KEPT,"+0.0060 >= +0.003 (no iota +0.0065, not iota-driven)",configs/pg_e8.yaml
+1,E7,2026-11-10,extractive query shortening for the first stage,not scored,,,,REJECTED,"no variant beats the full query on tune_val (nDCG or R@200), so tuning kept the champion",-
+1,E3,2026-11-10,cross-encoder input: 128-token query (retrained),0.3579,+0.0074,0.3279,1105.0,KEPT,+0.0074 >= +0.003 (no iota +0.0093),configs/pg_e3.yaml
+1,E14,2026-11-10,ensemble of fine-tuned and original MiniLM cross-encoders (own idea),0.3594,+0.0015,0.3281,~2160 (two cross-encoders),REJECTED,+0.0015 < +0.003 (no iota +0.0003) for ~2x latency,-
+1,E19,2026-11-10,re-tune fusion after the query encoder (own idea),0.3511,-0.0068,0.3220,1099.8,REJECTED,"holdout -0.0068 (CI [-0.020,+0.007])",-
+1,E6,2026-11-11,"second small dense model (e5-small-v2), small domains only",small-domain first stage 0.3326 vs 0.3433 (27 queries),"-0.0107 (small domains, first stage)",,+~10 (query encoding + search),REJECTED,"full corpus at the measured 170 docs/s = 1.9 h of encoding, plus CE scoring and tuning > 2 h cap, so not run on 13 domains",configs/pg_e6_dense_e5.yaml (not committed)
+1,E16,2026-11-11,"cross-encoder input: 64-token query (retrained, own idea)",not scored,,,~1100,REJECTED,"both epochs clearly below the q128 champion on tune_val, so tuning kept q128",-
+1,E20,2026-11-11,retrain both fine-tuned models on all of tune (own idea),0.3671,+0.0092,0.3365,1108.9,KEPT,+0.0092 >= +0.003 (no iota +0.0086),configs/pg_e20.yaml
+2,R2-E0,2026-11-14,round-2 baseline: round-1 champion,0.3671,+0.0000,0.3365,1111.6,CHAMPION,round-2 starting point,configs/final.yaml
+2,R2-E3,2026-11-14,"revert fusion to round-1 original (k 20, w_dense 0.5) = drop E5",0.3723,+0.0052,0.3434,1111.2,KEPT,"champion with E5 is 0.0052 worse, not >= 0.003 better, so the simpler setting is preferred (and +0.0052 also passes the keep rule)",configs/pg2_e3.yaml
+2,R2-E1,2026-11-15,"MiniLM-L-12 cross-encoder, round-1 (E20) recipe",0.3473,-0.0250,0.3356,2083.9,REJECTED,"holdout -0.0250 (CI [-0.051,+0.003]; 74 better/64 worse)",configs/pg2_e1.yaml
+2,R2-E2,2026-11-15,cross-encoder with 15 hard negatives instead of 7,0.3638,-0.0085,0.3342,1086.8,REJECTED,"holdout -0.0085 (CI [-0.029,+0.009])",configs/pg2_e2.yaml
+2,R2-E4,2026-11-15,"local LLM query rewriting (Qwen2.5-1.5B-Instruct on MPS), short-query variant",0.3762,+0.0039,0.3503,1523.4,KEPT,+0.0039 >= +0.003 (no iota +0.0068),configs/pg2_e4q.yaml
+2,R2-E5,2026-11-15,full bge-small bi-encoder fine-tuned (query and document side),not scored,,,,REJECTED,"small-domain gate not passed (hybrid -0.0545; iota's single tune_val query 0.469 -> 0.167; without iota +0.0075 < +0.01), so the full corpus was not re-encoded and holdout not scored",configs/pg2_e5_dense.yaml
+2,R2-E6a,2026-11-15,second cross-encoder view with the LLM-rewritten query (own idea),0.3858,+0.0095,0.3541,2573.0,KEPT,"+0.0095 >= +0.003, no iota +0.0039 also >= +0.003",configs/pg2_e6a.yaml
+2,R2-E6b,2026-11-15,second cross-encoder view scored by a MiniLM fine-tuned on the rewritten queries (own idea),0.3845,-0.0013,0.3553,2565.9,REJECTED,"holdout -0.0013 (no iota +0.0012; CI [-0.016,+0.012])",configs/pg2_e6b.yaml
+2,R2-E6c,2026-11-15,add the HyDE lists to the first stage on top of R2-E6a (own idea),not scored,,,~3470 (est.: +896 ms LLM),REJECTED,"tune first-stage nDCG@10 drops 0.0110 (recall rises), so by the rule set in advance it was not scored on holdout",configs/pg2_e6c.yaml
+3,R3-E0,2026-11-15,baseline: final_r2 (round-2 champion),0.3858,+0.0000,0.3541,2572.8,CHAMPION,starting point,configs/final_r2.yaml
+3,R3-B,2026-11-15,trained query reasoner for BM25 (TongSearch-QR-1.5B),0.3875,+0.0017,0.3560,5304.7,REJECTED,"+0.0017 < +0.003 (no iota +0.0019; CI [-0.013,+0.018], 49 better/46 worse)",configs/pg3_b.yaml
+3,R3-A,2026-11-15,large-encoder rescoring of the candidate pool (mxbai-embed-large-v1),0.3881,+0.0023,0.3566,2623.5,REJECTED,"+0.0023 < +0.003 (no iota +0.0025; CI [-0.007,+0.013], 58 better/34 worse)",configs/pg3_a.yaml
+3,R3-D,2026-11-15,backup: cross-encoder max-pooling over document windows,0.3805,-0.0053,0.3484,3800.6,REJECTED,"-0.0053 (no iota -0.0057; CI [-0.017,+0.005], 24 better/68 worse)",configs/pg3_d.yaml
+4,R4-E0,2026-11-15,"baseline: final_r2 (round-2 champion, on main)",0.3858,+0.0000,0.3541,2573.0,CHAMPION,starting point,configs/final_r2.yaml
+4,R4-Z,2026-11-15,reference: zero-shot bge-reranker-v2-m3 as a third stage (tune_val only),not scored,,,5928,REFERENCE,v2-m3 alone on the top 30: 0.2429,python -m reteco.playground.lora_v2m3 score --qset tune_val --k 30
+4,R4-E1,2026-11-15,LoRA-fine-tuned bge-reranker-v2-m3 as a third stage on final_r2,0.3765,-0.0093,0.3561,5744,REJECTED,"holdout -0.0093 (no iota +0.0019; CI [-0.045,+0.023])",models/lora_v2m3 (scripts/build_lora_v2m3.sh); python -m reteco.playground.lora_v2m3 score --qset holdout --k 30 --adapter models/lora_v2m3
