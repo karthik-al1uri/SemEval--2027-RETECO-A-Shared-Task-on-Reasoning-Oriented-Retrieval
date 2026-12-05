@@ -14,7 +14,26 @@
 - **Mixed per-query evidence.** 94 holdout queries improve and 53 get worse, and averaged over queries the change is +0.031: history +0.059 over 112 queries, economics +0.090, cardano +0.108. The macro loss comes from four small-domain queries: two in quant, one in iota, one in workplace. The rule uses the macro, so it is rejected. A version trained on all of tune, or judged on dev, might come out differently, but this round cannot show that.
 - **Compute limited the test.** On the 16 GB M4, training ran at ~18.5 s per step in any precision. The adapter was trained on only **40% of tune_train** (88 min) instead of all of it (~230 min), and step 4 (retraining on all of tune) did not fit. A first 60% run was stopped after it appeared to stall under memory pressure (decisions 3 and 6).
 - The adapter is saved in `models/lora_v2m3/` (gitignored) with `scripts/build_lora_v2m3.sh` to rebuild it.
-- Round 3 (branch `playground3`, not merged) also kept nothing.
+- Round 3 (branch `playground3`) also kept nothing; see [Round 3 summary](#round-3-summary). Both branches were merged into `main` on 2026-12-05 as documentation; neither changes `final` or `final_r2`.
+
+## Round 3 summary
+
+A third loop on branch `playground3` (2026-11-15, 14:20–16:25 of a 4-hour limit) started from the round-2 champion `final_r2`. It used the same split and keep rule as before (holdout ≥ champion + 0.003), with the latency cap relaxed to 3×. It tested the brief's two externally motivated ideas and its backup. **None was kept, and the champion stays `final_r2`.** Details: [Round 3](#round-3) below.
+
+| | change | holdout | Δ holdout | w/o iota | better / worse | ms/query | |
+| --- | --- | ---: | ---: | ---: | ---: | ---: | --- |
+| R3-E0 | `final_r2` (starting champion) | 0.3858 | | 0.3541 | | 2573 | champion |
+| R3-B | TongSearch-QR-1.5B reasoned query as an extra BM25 list | 0.3875 | +0.0017 | +0.0019 | 49 / 46 | 5305 | rejected |
+| R3-A | mxbai-embed-large-v1 rescoring of the fusion top 50 as an extra RRF list | 0.3881 | +0.0023 | +0.0025 | 58 / 34 | 2624 | rejected |
+| R3-C | A + B | | | | | | skipped |
+| R3-D | cross-encoder max-pooling over 256-token windows, top 100 | 0.3805 | −0.0053 | −0.0057 | 24 / 68 | 3801 | rejected |
+
+- **Dev:** with nothing kept, the round-3 champion is `final_r2` itself. Re-run once on dev it reproduces byte for byte: **0.3771 (0.3520 without iota), Δ = 0 vs the starting champion, CI [0, 0].** No candidate was scored on dev.
+- **This is a neutral/negative result, not a finding.** No change passed the holdout bar, so there is no dev CI that excludes zero. Two of the three ideas pointed the right way on holdout (+0.002 each, CIs well across zero) and the backup hurt.
+- **Why the two borrowed ideas did not transfer:**
+  - **TongSearch-QR (B):** the champion already fuses a Qwen2.5-1.5B rewrite (round 2). A second, longer LLM expansion added little, and it doubled latency (3.1 s of generation per query).
+  - **mxbai (A):** under the 90-minute encoding limit only the fusion top 50 could be rescored (K 50). That leaves the top 200 sent to the cross-encoder unchanged, so mxbai could only nudge the interpolated fusion score. The other participant's gain came from replacing the first-stage retriever (recall), which this setup could not test.
+- **Window max-pooling (D)** hurt. A likely reason, not checked: the cross-encoder was fine-tuned on document openings, and the maximum over later windows rewards the ones it over-scores.
 
 ## Round 2 summary
 
@@ -262,7 +281,7 @@ A second autonomous loop on branch `playground2` (from `main` at `da11bd9`), sta
 
 ### Resume point
 
-Branch `playground2`. **Round 2 is finished.** Champion: **R2-E6a** (`configs/pg2_e6a.yaml` = `configs/playground2_final.yaml`, holdout 0.3858, dev 0.3771, 2607 ms/query on dev). Dev rewrites are generated (`cache/llm_local/`). Done: R2-E0, R2-E3 (kept), R2-E1 (rejected), R2-E2 (rejected), R2-E4 (kept). Next: backlog items 4 (local LLM rewrites; Qwen2.5-1.5B/0.5B-Instruct are in the HF cache, `src/reteco/playground/llm_rewrite.py` and the `rewrite` hook in `reteco.pipeline` are written but not yet run), 5 (`src/reteco/playground/finetune_bienc.py`, written, not run) and 6.
+Branch `playground2`. **Round 2 is finished.** Champion: **R2-E6a** (`configs/pg2_e6a.yaml` = `configs/playground2_final.yaml`, holdout 0.3858, dev 0.3771, 2607 ms/query on dev). Dev rewrites are generated (`cache/llm_local/`). All experiments are logged above; nothing is pending.
 
 ### Reproduce (round 2)
 
@@ -301,9 +320,62 @@ Run after the merge with `python -m reteco.pipeline --config configs/final_r2.ya
 - **Two components no longer help on dev:** the temporal rescorer (+0.003 without it) and query cleaning for the cross-encoder (+0.0001). Both are single dev numbers inside the noise, and the system was not changed.
 - Latency: the LLM generation is 0.46 s and the second cross-encoder pass 1.03 s of the 2.6 s per query.
 
+## Round 3
+
+A third loop on branch `playground3` (from `main` at `605ca20`, 2026-11-15, hard limit 4 h: 14:20–18:20), starting from the round-2 champion `configs/final_r2.yaml` (= `pg2_e6a`). Same split, harness and keep rule as rounds 1–2 (holdout nDCG@10 ≥ champion + 0.003), except that **the latency cap is relaxed to 3 × the starting champion** (3 × 2573 = 7719 ms per query on the holdout), since the official evaluation is not timed. Hyperparameters are fixed in advance; dev is scored once at the end. Ids `R3-<letter>` follow the brief: A = large-encoder rescoring of the candidate pool (mxbai-embed-large-v1), B = trained query reasoner for BM25 (TongSearch-QR-1.5B), C = A + B, D = backup (cross-encoder max-pooling over document windows). Configs `configs/pg3_*.yaml`.
+
+### Experiments
+
+| id | experiment | holdout | Δ holdout | holdout w/o iota | ms/query | decision |
+| --- | --- | ---: | ---: | ---: | ---: | --- |
+| R3-E0 | baseline: `configs/final_r2.yaml` (round-2 champion) | 0.3858 | | 0.3541 | 2573 | champion |
+| R3-B | TongSearch-QR-1.5B reasoned query as an extra BM25 list (w 0.5) | 0.3875 | +0.0017 | 0.3560 | 5305 | rejected |
+| R3-A | mxbai-embed-large-v1 cosine over the fusion top 50 as an extra RRF list (w 0.5) | 0.3881 | +0.0023 | 0.3566 | 2624 | rejected |
+| R3-C | A + B together | not run | | | | skipped (A and B rejected) |
+| R3-D | backup: cross-encoder max-pooling over document windows, top 100 | 0.3805 | −0.0053 | 0.3484 | 3801 | rejected |
+
+### Notes per experiment
+
+- **R3-E0** reproduces R2-E6a exactly (0.3858, 2573 ms per query), so the 3× latency cap is 7719 ms.
+- **R3-B (rejected, +0.0017).** TongSearch-QR-1.5B is on Hugging Face (`TongSearch/TongSearch-QR-1.5B`, a GRPO-trained Qwen2.5-1.5B-Instruct). Its model card gives no prompt, so the prompt is the one in the authors' repository (`scripts/evaluation/question_rewriting.py`, no-think mode, no system prompt), and, as in their BM25 evaluation, the whole output is the query. A timing run on 32 queries gave 2.45 s per query at the full 500 new tokens (about 380 words of output), so all 1,730 would take about 71 min, under the 90-min limit, and the output was not capped. The full run took 79 min (2.74 s per query). The reasoned query goes through BM25 with the `sparse_best` parameters and joins the champion's RRF as a fifth list at w 0.5, the weight of the original sparse list. Holdout: 0.3875, +0.0017 (no iota +0.0019; CI [−0.013, +0.018]; 49 better, 46 worse). Economics (+0.058), quant (+0.060) and politics (+0.032) gain, workplace (−0.085) and genealogy (−0.027) lose. Latency 5305 ms (2.06×, within the 3× cap), almost all of it generation. The champion already fuses one LLM rewrite (R2-E4), which probably takes most of what a second expansion can add.
+- **R3-A (rejected, +0.0023).** mxbai-embed-large-v1 encoded the holdout queries' fusion top-50 pool (11,355 new documents in 14 min, 13.6 per second) and all 1,730 queries. Its cosine over each query's fusion top 50 joined the RRF at w 0.5 (= w_dense). Holdout: 0.3881, +0.0023 (no iota +0.0025; CI [−0.007, +0.013]). The direction is consistent (58 queries better, 34 worse; cardano +0.034, hsm +0.032, economics +0.021, history +0.015), but workplace loses 0.069 on its 5 queries and the total stays under +0.003. Latency +50 ms (query encoding). **Why the effect is small:** the new list only reorders documents inside the fusion top 50, so the top 200 that the cross-encoder scores is the same set as before and both cross-encoder passes give the same scores. A changes only the fusion score that is interpolated with them (a 0.35). The participant's gain came from replacing the dense retriever, which changes recall; with K 50 under the 90-minute limit this experiment cannot do that. The real test would be mxbai as a first-stage retriever over the full corpus, which the brief ruled out for time.
+- **R3-C** was not run: the brief tests A + B only if both are kept.
+- **R3-D (rejected, −0.0053).** Both cross-encoder passes (original and rewritten query) scored each document in the fusion top 100 as up to 3 windows of 256 tokens with stride 192 (cut on the cross-encoder tokenizer's offsets within the first 4,000 characters; 1.85 windows per document on average), keeping the maximum logit. Ranks 100–200 kept their single-pass score. Holdout: 0.3805, −0.0053 (no iota −0.0057; CI [−0.017, +0.005]; 24 queries better, 68 worse). Bitcoin (−0.022), history (−0.015) and workplace (−0.041) lose. Latency 3801 ms (1.48×). A likely reason, not checked: the cross-encoder was fine-tuned on the opening 512 tokens of documents, so its scores on later, shorter windows are less reliable, and taking the maximum rewards any window it over-scores.
+
+### Decisions made
+
+1. **mxbai pooling: CLS, not mean.** The brief asked for "mean pooling as its model card specifies", but the model card and the checkpoint's `1_Pooling/config.json` specify CLS pooling ("works really well with cls pooling (default) but also with mean pooling"). Following the model card, R3-A uses CLS.
+2. **TongSearch-QR prompt and decoding.** The prompt and the use of the raw output as the BM25 query come from the authors' repository, since the model card has none. Their evaluation samples (temperature 0.7, top-p 0.8, 500 tokens); here decoding is greedy with the same 500-token limit, so that the rewrites are reproducible. The post is cleaned and cut to 384 tokens, as for the round-2 rewrites.
+3. **B before A.** B's smoke test (timing 32 queries, 1.5 min) was faster than A's (A first needs the dev first stage and the pool union), so B ran first, as the brief's order rule asks. GPU jobs ran one at a time.
+4. **Caveat on B:** TongSearch-QR was trained on questions sampled from StackExchange (H4 stack-exchange-preferences), which may overlap with RETECO's posts. This does not break the project's leakage rules (no RETECO labels or dev data are used) but would favour B, which was rejected anyway.
+5. **K = 50 for R3-A.** Throughput on 500 random pool documents: 13.6 documents per second (fp16, MPS, 512 tokens). The union of the champion's fusion top K over all 1,730 train and dev queries is 64,532 documents at K 50, 111,259 at K 100 and 182,174 at K 200, i.e. about 79, 136 and 223 minutes. Only K 50 fits the 90-minute limit.
+6. **Holdout pool first.** A document's embedding does not depend on which query's pool it came from, so the holdout queries' pool (11,448 documents, about 14 min) was encoded first and A judged on it. The dev pool is encoded only if A is kept, which is needed for the dev comparison anyway. The tune pool is never used, since A has nothing to tune. This changes no score; it frees time for D or C under the 4-hour limit.
+7. **C skipped, D run.** A and B were both rejected, so C (A + B) was not run, as the brief specifies, and the backup D was tried. D's settings (256-token windows, stride 192, at most 3, top 100) come from the brief. Two choices were made in advance: windowing applies to both cross-encoder passes, since they are one scoring function, and ranks 100–200 keep their single-pass score, since the brief limits windows to the top 100.
+8. **Stopping.** The brief's list (A, B, C if both kept, D if both failed) was done at 16:14, after 1 h 54 min of the 4-hour limit, with three rejections and no kept change. No further ideas were tried: the brief defines the round's experiments, and round 1 showed small re-tunes are noise.
+9. **Dev comparison.** Nothing was kept, so the round-3 champion is the starting champion `final_r2`, and the dev comparison is one system against itself. `final_r2` was re-run on dev once: the run file is byte-identical to the committed one (0.3771; 0.3520 without iota), so Δ = 0 with CI [0, 0]. The rejected candidates were not scored on dev.
+
+### Resume point
+
+Branch `playground3`. **Round 3 is finished** (14:20–16:25). No change was kept; the champion is still `final_r2` (holdout 0.3858, dev 0.3771). Rejected: R3-B (+0.0017), R3-A (+0.0023), R3-D (−0.0053); R3-C skipped. Caches: TongSearch-QR rewrites for train + dev in `cache/playground3/qr/`, mxbai embeddings of the holdout pool and all queries in `cache/playground3/mxbai/`.
+
+### Reproduce (round 3)
+
+```
+source .venv-dense/bin/activate && export PYTHONPATH="$PWD/src"
+python -m reteco.playground.harness --config configs/final_r2.yaml --name pg3_e0 --parts holdout       # R3-E0
+python -m reteco.playground.llm_rewrite --model TongSearch/TongSearch-QR-1.5B --mode qr --splits train dev \
+    --cache-dir cache/playground3/qr                                                                   # ~80 min
+python -m reteco.playground.harness --config configs/pg3_b.yaml --name pg3_b --parts holdout           # R3-B
+python -m reteco.playground.mxbai --bench 500                                                          # throughput
+python -m reteco.playground.mxbai --k 50 --only holdout                                                # ~15 min
+python -m reteco.playground.harness --config configs/pg3_a.yaml --name pg3_a --parts holdout           # R3-A
+python -m reteco.playground.harness --config configs/pg3_d.yaml --name pg3_d --parts holdout           # R3-D
+python -m reteco.playground.compare runs/train/pg3_e0.trec runs/train/pg3_b.trec                       # paired CI
+```
+
 ## Round 4
 
-A fourth loop on branch `playground4` (from `main` at `605ca20`, 2026-11-15 from 20:07, hard limit 4 h), starting from the champion `configs/final_r2.yaml` (holdout 0.3858, 2573 ms/query). Round 3 (branch `playground3`, not merged) kept nothing, so `final_r2` is still the champion. Same split and keep rule as before: holdout nDCG@10 ≥ champion + 0.003; the latency cap is 3 × 2573 = 7719 ms. Models are trained on tune_train and checked on tune_val; dev is not touched until the end. Rows `R4-*` in `results/playground.csv`.
+A fourth loop on branch `playground4` (from `main` at `605ca20`, 2026-11-15 from 20:07, hard limit 4 h), starting from the champion `configs/final_r2.yaml` (holdout 0.3858, 2573 ms/query). Round 3 (branch `playground3`) kept nothing, so `final_r2` is still the champion. Same split and keep rule as before: holdout nDCG@10 ≥ champion + 0.003; the latency cap is 3 × 2573 = 7719 ms. Models are trained on tune_train and checked on tune_val; dev is not touched until the end. Rows `R4-*` in `results/playground.csv`.
 
 **Question:** does a much stronger cross-encoder, BAAI/bge-reranker-v2-m3 (XLM-RoBERTa large, 568M parameters), fine-tuned with LoRA, help as a third stage on top of `final_r2`? The evidence: another RETECO participant fine-tuned v2-m3 on the train queries and gained +0.033 over its zero-shot version. Full fine-tuning of larger models ran out of memory on this 16 GB M4 in round 2, so the adapter is LoRA.
 
