@@ -1,8 +1,8 @@
-"""Plots for report/final-edit/ (vector PDF), drawn only from results/report/facts.json.
+"""Plots for report/ (vector PDF), drawn only from results/report/facts.json.
 
     python scripts/make_figures.py       (after scripts/make_facts.py)
 
-Writes report/final-edit/figures/fig{2,3,4,5}_*.pdf. Style: muted palette, thin black frame,
+Writes report/figures/fig{2,3,4,5}_*.pdf. Style: muted palette, thin black frame,
 sans-serif 8 pt, sized for the ACL column (3.0 in) or the full text width (6.3 in).
 
 Colour meaning is the same in every figure (and in the TikZ architecture figure):
@@ -23,7 +23,7 @@ from matplotlib.lines import Line2D  # noqa: E402
 
 ROOT = Path(__file__).resolve().parents[1]
 FACTS = json.loads((ROOT / "results" / "report" / "facts.json").read_text())
-OUT = ROOT / "report" / "final-edit" / "figures"
+OUT = ROOT / "report" / "figures"
 
 BLUE, ORANGE, PURPLE, GREEN, GREY = "#4E79A7", "#F28E2B", "#8E6BB4", "#59A14F", "#9E9E9E"
 KIND_COLOR = {"retrieval": BLUE, "reranking": ORANGE, "post": PURPLE, "query": GREEN}

@@ -1,4 +1,4 @@
-"""Fact sheet for the system paper: every number report/final-edit/main.tex prints.
+"""Fact sheet for the system paper: every number report/main.tex prints.
 
     PYTHONPATH=src python scripts/make_facts.py
 
@@ -11,7 +11,7 @@ changes a system.
 Writes
     results/report/facts.json       key -> value (raw numbers) plus build metadata
     results/report/intervals.csv    every 95% interval and p value
-    report/final-edit/facts.tex     \\F{key} -> formatted value, one macro per fact
+    report/figures/facts.tex     \\F{key} -> formatted value, one macro per fact
 
 Intervals: domain-stratified paired bootstrap over queries (queries resampled within each
 domain, macro over domains), 10,000 resamples, seed 13; p values: paired randomization
@@ -46,7 +46,7 @@ from reteco.temporal import extract as tx  # noqa: E402
 
 RES = ROOT / "results"
 REP = RES / "report"
-OUT_TEX = ROOT / "report" / "final-edit" / "facts.tex"
+OUT_TEX = ROOT / "report" / "figures" / "facts.tex"
 SYSTEMS = ["bm25", "sparse_best", "dense_best", "hybrid_best", "final_v1", "final", "final_r2"]
 ABL_SYSTEMS = ["final_v1", "final", "final_r2"]
 YEAR_RE = re.compile(r"(?<![\d.,])(1[0-9]{3}|20[0-2][0-9])(?![\d.,]\d)")   # = scripts/data_stats.py

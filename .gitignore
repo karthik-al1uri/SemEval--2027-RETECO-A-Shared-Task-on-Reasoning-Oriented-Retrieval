@@ -111,12 +111,15 @@ runs/*/pg4_*
 report/main.pdf
 
 # report/final-edit build files (rebuild with: make final-edit)
-report/final-edit/main.pdf
-report/final-edit/*.aux
-report/final-edit/*.log
-report/final-edit/*.bbl
-report/final-edit/*.blg
-report/final-edit/*.out
-report/final-edit/*.fls
-report/final-edit/*.fdb_latexmk
-report/final-edit/*.synctex.gz
+report/main.pdf
+report/*.aux
+report/*.log
+report/*.bbl
+report/*.blg
+report/*.out
+report/*.fls
+report/*.fdb_latexmk
+report/*.synctex.gz
+
+# local backup of files removed from report/ (2026-12-05)
+_report_removed_*/

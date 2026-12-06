@@ -381,12 +381,12 @@ def main() -> None:
     hyperparams()
 
 
-# ================================================================ report/final-edit/
-# `python scripts/make_tables.py final-edit` writes report/final-edit/figures/tab_*.tex from
+# ================================================================ report/
+# `python scripts/make_tables.py final-edit` writes report/figures/tab_*.tex from
 # results/report/facts.json (scripts/make_facts.py) and the CSVs. Booktabs, italic block
 # sub-headers, footnote markers; captions live in main.tex.
 
-FE = ROOT / "report" / "final-edit" / "figures"
+FE = ROOT / "report" / "figures"
 SYS7 = ["bm25", "sparse_best", "dense_best", "hybrid_best", "final_v1", "final", "final_r2"]
 FE_LABEL = {"bm25": "BM25 (official)", "sparse_best": "Tuned BM25", "dense_best": "Dense (bge-small)",
             "hybrid_best": "Hybrid (RRF)", "final_v1": r"\texttt{final\_v1}", "final": r"\texttt{final}",

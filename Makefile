@@ -13,11 +13,11 @@ tables:               ## report/tables/*.tex from results/report/*.csv and the c
 report: tables        ## report/main.pdf (tectonic; latexmk -pdf also works)
 	cd report && tectonic main.tex
 
-final-edit:           ## report/final-edit/: fact sheet, figures, tables, then main.pdf
+final-edit:           ## report/: fact sheet, figures, tables, then main.pdf
 	$(PY) scripts/make_facts.py
 	$(PY) scripts/make_figures.py
 	$(PY) scripts/make_tables.py final-edit
-	cd report/final-edit && tectonic main.tex
+	cd report && tectonic main.tex
 
 test:
 	$(PY) -m pytest -q
