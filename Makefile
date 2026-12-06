@@ -1,23 +1,14 @@
-# Report build. PY defaults to the dense environment (see README).
+# Result files. PY defaults to the dense environment (see README).
 PY ?= .venv-dense/bin/python
 export PYTHONPATH := $(CURDIR)/src
 
-.PHONY: report-data tables report final-edit test
+.PHONY: report-data facts test
 
 report-data:          ## results/report/*.csv from the committed runs
 	$(PY) scripts/report_data.py
 
-tables:               ## report/tables/*.tex from results/report/*.csv and the configs
-	$(PY) scripts/make_tables.py
-
-report: tables        ## report/main.pdf (tectonic; latexmk -pdf also works)
-	cd report && tectonic main.tex
-
-final-edit:           ## report/: fact sheet, figures, tables, then main.pdf
+facts:                ## results/report/facts.json and intervals.csv (after report-data)
 	$(PY) scripts/make_facts.py
-	$(PY) scripts/make_figures.py
-	$(PY) scripts/make_tables.py final-edit
-	cd report && tectonic main.tex
 
 test:
 	$(PY) -m pytest -q

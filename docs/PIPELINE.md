@@ -89,19 +89,16 @@ python -m reteco.playground.dev_compare runs/dev/final.trec runs/dev/final_r2.tr
 PYTHONPATH=src python scripts/report_data.py                # results/report/*.csv
 ```
 
-## Build the report
+## Result files
 
 ```bash
 make report-data   # results/report/*.csv (scripts/report_data.py)
-make tables        # report/tables/*.tex and config_macros.tex (scripts/make_tables.py)
-make report        # report/main.pdf with tectonic (or: cd report && latexmk -pdf main.tex)
-make final-edit    # report/: fact sheet, intervals, figures, tables, then main.pdf
+make facts         # results/report/facts.json and intervals.csv (scripts/make_facts.py)
 ```
 
-`make final-edit` runs `scripts/make_facts.py` (results/report/facts.json, intervals.csv and report/figures/facts.tex), `scripts/make_figures.py` (needs matplotlib, `requirements-report.txt`), `scripts/make_tables.py final-edit` and tectonic. The fact sheet also reads the local dev ablation runs (`python -m reteco.pipeline --config configs/<system>.yaml --ablation-only`) and the playground holdout runs in `runs/train/pg*` (gitignored; regenerate as in `docs/PLAYGROUND.md`).
+`scripts/make_facts.py` also reads the local dev ablation runs (`python -m reteco.pipeline --config configs/<system>.yaml --ablation-only`) and the playground holdout runs in `runs/train/pg*` (gitignored; regenerate as in `docs/PLAYGROUND.md`).
 
-- `report/main.tex` holds no hand-typed numbers: tables come from `results/report/*.csv`, hyperparameter tables and the figures' numbers from the configs, via `scripts/make_tables.py`.
-- Figures are TikZ (`report/figures/*.tex`). Build files and `report/main.pdf` are gitignored.
+The paper is kept outside this repository.
 
 - Check on 2026-12-05 (after merging the round-3 and round-4 branches): both configs regenerated `runs/{train,dev}/final.trec` and `final_r2.trec` byte for byte from the caches.
 

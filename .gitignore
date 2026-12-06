@@ -1,105 +1,62 @@
-# Python
-.venv/
+# ---- Environments and secrets (.env.example is the template, names only)
+.venv*/
+.env
+.env.*
+!.env.example
+
+# ---- Python tooling
 __pycache__/
-
-# macOS
-.DS_Store
-
-# Hugging Face download cache
-data/.cache/
-
-# Data files larger than 50 MB (GitHub rejects files over 100 MB).
-# Download these locally; see the Data section in README.md.
-data/track1_tempo/bitcoin/documents.jsonl
-data/track1_tempo/cardano/documents.jsonl
-data/track1_tempo/economics/documents.jsonl
-data/track1_tempo/genealogy/documents.jsonl
-data/track1_tempo/history/documents.jsonl
-data/track1_tempo/hsm/documents.jsonl
-data/track1_tempo/law/documents.jsonl
-data/track1_tempo/monero/documents.jsonl
-data/track1_tempo/politics/documents.jsonl
-data/track1_tempo/quant/documents.jsonl
-data/track1_tempo/travel/documents.jsonl
-data/track1_tempo/workplace/documents.jsonl
-data/track2_recor/earth_science/documents.jsonl
-
-# All remaining document corpora (smaller than 50 MB, but the dataset's
-# .gitattributes routes every documents.jsonl through Git LFS).
-data/**/documents.jsonl
-
-# Local scratch file
-a.py
-
-# Official starter kit clone (cross-checks only)
-external/
-
-# Indexes, embeddings, LLM outputs
-cache/
-
-# Python tooling
 *.egg-info/
 .pytest_cache/
+.ipynb_checkpoints/
 
-# Sparse variant runs: regenerate with python -m reteco.sparse.run --config configs/<name>.yaml
+# ---- Caches, models and indexes (rebuilt by the pipeline and scripts/build_*.sh)
+cache/
+models/
+*.bin
+*.safetensors
+*.pt
+*.npy
+/external/
+/a.py
+
+# ---- Data: document corpora are downloaded, not tracked (see data/README.md)
+data/.cache/
+data/**/documents.jsonl
+
+# ---- Runs: only the selected systems are tracked; regenerate the rest from configs/
 runs/*/sparse_*.trec
 runs/*/sparse_*.meta.json
 !runs/*/sparse_best.trec
 !runs/*/sparse_best.meta.json
-
-# Temporal reranker variants: keep only the selected system's runs
 runs/*/bm25+temporal_*
 !runs/*/bm25+temporal_fit_present.trec
 !runs/*/bm25+temporal_fit_present.meta.json
-
-# Dense/hybrid variant runs: keep only the selected systems' runs
 runs/*/dense_*
 runs/*/hybrid_*
 !runs/*/dense_best.trec
 !runs/*/dense_best.meta.json
 !runs/*/hybrid_best.trec
 !runs/*/hybrid_best.meta.json
-
-# Second-stage variants and ablation runs: keep only the final system's runs
-# (regenerate with python -m reteco.rerank.run / python -m reteco.pipeline)
 runs/*/rerank_*
+runs/*/*+rerank_temporal_*
 runs/*/final_*
 runs/*/final+*
 !runs/*/final_v1.trec
 !runs/*/final_v1.meta.json
 !runs/*/final_r2.trec
 !runs/*/final_r2.meta.json
-runs/*/*+rerank_temporal_*
-
-# Python 3.13 environment for torch (see README)
-.venv-dense/
-
-# Playground runs (train split, scored on tune/holdout)
 runs/*/pg_*
-runs/*/pg2_*
+runs/*/pg[0-9]_*
+runs/*/playground*
 
-# Round-4 LoRA adapters (rebuild with scripts/build_lora_v2m3.sh)
-models/
+# ---- Paper (kept outside this repository)
+/report/
+/requirements-report.txt
+/scripts/make_figures.py
+/_report_removed_*/
 
-# Round-4 playground runs
-runs/*/pg3_*
-runs/*/pg4_*
-
-# Environments and secrets (any virtualenv; .env files; .env.example is the template)
-.venv*/
-.env
-.env.*
-!.env.example
-
-# Model weights anywhere in the tree
-*.bin
-*.safetensors
-*.pt
-
-# Notebooks
-.ipynb_checkpoints/
-
-# LaTeX build files (report/)
+# ---- Build files and documents
 *.aux
 *.log
 *.out
@@ -108,18 +65,8 @@ runs/*/pg4_*
 *.fdb_latexmk
 *.fls
 *.synctex.gz
-report/main.pdf
+*.pdf
+*.zip
 
-# report/final-edit build files (rebuild with: make final-edit)
-report/main.pdf
-report/*.aux
-report/*.log
-report/*.bbl
-report/*.blg
-report/*.out
-report/*.fls
-report/*.fdb_latexmk
-report/*.synctex.gz
-
-# local backup of files removed from report/ (2026-12-05)
-_report_removed_*/
+# ---- OS files
+.DS_Store
