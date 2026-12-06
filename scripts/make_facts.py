@@ -462,7 +462,7 @@ def config_facts() -> None:
     put("cfg.dedup.thr", dd["threshold"], f"{dd['threshold']:g}")
     from reteco.analysis_tools import dedup as ddm
     put("cfg.dedup.n", ddm.SHINGLE)
-    put("cfg.top", 100)     # run depth (CLAUDE.md)
+    put("cfg.top", 100)     # run depth: top 100 documents per query in every run file
     put("cfg.seed", f1["seed"])
     ce = {**argparse_defaults("src/reteco/playground/finetune_ce.py"), **build_flags("reteco.playground.finetune_ce")}
     qe = {**argparse_defaults("src/reteco/playground/finetune_qenc.py"),
