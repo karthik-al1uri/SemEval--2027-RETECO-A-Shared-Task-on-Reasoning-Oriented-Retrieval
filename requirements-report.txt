@@ -1,0 +1,3 @@
+# Plots for report/final-edit (scripts/make_figures.py). Install into .venv-dense, keeping the
+# pinned packages unchanged:  pip install -r requirements-report.txt --constraint <(pip freeze)
+matplotlib==3.11.2
