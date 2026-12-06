@@ -42,7 +42,7 @@ pip install -r requirements.txt -r requirements-dense.txt
 
 The rerankers and the end-to-end pipeline (`src/reteco/rerank/`, `src/reteco/pipeline.py`) also run in this environment.
 
-## Layout
+## Repository layout
 
 ```
 src/reteco/
@@ -60,7 +60,8 @@ src/reteco/
   pipeline.py          end-to-end final system and ablation
 configs/               one YAML per system; configs/final.yaml is the final system, configs/final_v1.yaml the first one,
                        configs/final_r2.yaml the round-2 playground champion
-scripts/               data statistics and analysis scripts, build_finetuned_models.sh, build_rewrites.sh
+scripts/               data statistics and analysis scripts, build_finetuned_models.sh, build_rewrites.sh,
+                       report_data.py (results/report/*.csv), make_tables.py (report/tables/*.tex)
 runs/<split>/          TREC run files (top 100 per query); only selected systems are committed
 results/
   experiments.csv      one row per scored run (CRLF line endings)
@@ -69,10 +70,24 @@ results/
   ablation_final_v1.csv  leave-one-out ablation of final_v1 (dev)
   playground.csv       one row per playground experiment (tune/holdout of train)
   analysis_*.csv       breakdowns, significance tests, error analysis, near-duplicates
-docs/                  write-ups: DATA, SPARSE, DENSE, TEMPORAL, RERANK, ANALYSIS, PLAYGROUND
+  report/              CSVs behind the paper's tables (scripts/report_data.py)
+docs/                  write-ups: DATA, SPARSE, DENSE, TEMPORAL, RERANK, ANALYSIS, PLAYGROUND, PIPELINE
+report/                SemEval system paper: main.tex, references.bib, figures/ (TikZ), tables/ (generated), ACL style files
+Makefile               make report-data / tables / report / test
+.env.example           environment variable names (RETECO_DATA, HF_TOKEN)
 tests/                 pytest suite
 cache/                 indexes, embeddings, cross-encoder scores, fine-tuned models (gitignored)
 ```
+
+## Reproduce
+
+1. Data and environment: see Data and Setup (`.venv-dense`, Python 3.13).
+2. Fine-tuned models: `scripts/build_finetuned_models.sh` (and `scripts/build_rewrites.sh` for `final_r2`).
+3. Runs: `python -m reteco.pipeline --config configs/final.yaml` (details under Final system → Reproduce).
+4. Paper data and tables: `make report-data`, `make tables`.
+5. Paper: `make report` (tectonic; `cd report && latexmk -pdf main.tex` also works).
+
+Stage-by-stage notes and every setting: `docs/PIPELINE.md`.
 
 ## BM25 baseline
 
