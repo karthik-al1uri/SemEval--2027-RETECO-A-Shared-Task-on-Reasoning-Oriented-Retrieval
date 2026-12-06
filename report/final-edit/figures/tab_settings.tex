@@ -1,0 +1,23 @@
+% Compact settings table of `final` (configs/final.yaml) for the 5-page paper. Values are fact macros.
+\begin{tabular}{@{}l>{\raggedright\arraybackslash}p{4.1cm}@{}}
+\toprule
+Setting & Value \\
+\midrule
+\multicolumn{2}{@{}l}{\textit{First stage}} \\
+BM25 $k_1$ / $b$ & per domain, \F{cfg.k1.min}--\F{cfg.k1.max} / \F{cfg.b.min}--\F{cfg.b.max} \\
+Candidates per list & \F{cfg.depth} \\
+RRF $k$ / $w_\mathrm{dense}$ & \F{cfg.rrf.k} / \F{cfg.rrf.w} \\
+\multicolumn{2}{@{}l}{\textit{Reranking}} \\
+Reranked docs & top \F{cfg.ce.depth} \\
+CE query / doc & \F{cfg.ce.qtok} tokens / \F{cfg.ce.chars} chars \\
+Interpolation $a$ & \F{cfg.interp.a} \\
+\multicolumn{2}{@{}l}{\textit{Post-processing}} \\
+Temporal $\tau$ / weight & \F{cfg.temp.tau} years / \F{cfg.temp.b} \\
+Near-dup threshold & Jaccard \F{cfg.dedup.thr}, word \F{cfg.dedup.n}-grams \\
+\multicolumn{2}{@{}l}{\textit{Training}} \\
+Training queries & \F{split.tune} (tune), \F{split.holdout} held out \\
+Cross-encoder & \F{ft.ce.neg} hard negatives, \F{ft.ce.epochs} epoch \\
+Query encoder & \F{ft.qe.epochs} epochs, frozen documents \\
+Seed & \F{cfg.seed} \\
+\bottomrule
+\end{tabular}

@@ -1,0 +1,17 @@
+% Compact progression table for the 5-page paper. Every value is a fact macro (facts.tex).
+\begin{tabular}{lrrr}
+\toprule
+System & Dev & $\Delta$ & $p$ \\
+\midrule
+\multicolumn{4}{@{}l}{\textit{First stage}} \\
+BM25 & \F{sys.bm25.dev} & -- & -- \\
+Tuned BM25 & \F{sys.sparse_best.dev} & \F{step.sparse_best} & \F{step.sparse_best.p} \\
+Dense & \F{sys.dense_best.dev} & \F{step.dense_best} & \F{step.dense_best.p} \\
+Hybrid & \F{sys.hybrid_best.dev} & \F{step.hybrid_best} & \F{step.hybrid_best.p} \\
+\addlinespace
+\multicolumn{4}{@{}l}{\textit{Reranked}} \\
+\texttt{final\_v1} & \F{sys.final_v1.dev} & \F{step.final_v1} & \F{step.final_v1.p} \\
+\texttt{final} & \textbf{\F{sys.final.dev}} & \F{step.final} & \F{step.final.p} \\
+\texttt{final\_r2} & \F{sys.final_r2.dev} & \F{step.final_r2} & \F{step.final_r2.p} \\
+\bottomrule
+\end{tabular}
