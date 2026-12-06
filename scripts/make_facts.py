@@ -70,11 +70,11 @@ intervals: list[dict] = []
 # ---------------------------------------------------------------- formatting
 
 def f4(x: float) -> str:
-    return f"{x:.4f}" if x >= 0 else f"$-${abs(x):.4f}"
+    return f"{x:.4f}" if x >= 0 or round(x, 4) == 0 else f"$-${abs(x):.4f}"
 
 
 def s4(x: float) -> str:
-    return ("$+$" if x >= 0 else "$-$") + f"{abs(x):.4f}"
+    return ("$+$" if x >= 0 or round(x, 4) == 0 else "$-$") + f"{abs(x):.4f}"
 
 
 def pv(p: float) -> str:
@@ -105,6 +105,7 @@ def put_ci(key: str, est: float, lo: float, hi: float, p: float | None = None, s
     put(key + ".ci", f"[{lo:.4f}, {hi:.4f}]", f"[{show(lo)}, {show(hi)}]")
     if p is not None:
         put(key + ".p", p, pv(p))
+        put(key + ".peq", p, "$p<0.001$" if p < 0.001 else f"$p={pv(p)}$")
     intervals.append({"key": key, "estimate": f"{est:.4f}", "ci_low": f"{lo:.4f}", "ci_high": f"{hi:.4f}",
                       "p_randomization": "" if p is None else f"{p:.4f}", "note": note})
 
@@ -176,6 +177,9 @@ def data_facts() -> None:
                 gold |= {doc for doc, rel in docs.items() if rel > 0}
     text = fetch_docs(gold)
     with_year = sum(bool(YEAR_RE.search(t)) for t in text.values())
+    levels = sorted({rel for d in DOMAINS for split in ("train", "dev")
+                     for docs in load_qrels(d, split).values() for rel in docs.values()})
+    put("data.rel_levels", ", ".join(map(str, levels)))
     put("data.gold_docs", len(gold))
     put("data.gold_year", with_year)
     put("data.gold_year_pct", 100 * with_year / len(gold), f"{100 * with_year / len(gold):.1f}")
@@ -234,6 +238,7 @@ def system_facts() -> dict:
         pn = randomization_test(per[b][2][keep], per[a][2][keep], doms_ni)
         put(key + ".ni", dn, s4(dn))
         put(key + ".ni.p", pn, pv(pn))
+        put(key + ".ni.peq", pn, "$p<0.001$" if pn < 0.001 else f"$p={pv(pn)}$")
         put(key + ".better", int(r["n_b_better"]))
         put(key + ".worse", int(r["n_b_worse"]))
         put(key + ".tied", int(r["n_tied"]))
@@ -323,6 +328,8 @@ def holdout_facts(per: dict) -> None:
     put_ci("neg.lora", d, lo, hi, p, signed=True, note="R4-E1 holdout (macro)")
     diff = xb[m] - xa[m]
     put("neg.lora.micro", float(diff.mean()), s4(float(diff.mean())))
+    m_ = re.search(r"fixed (\d+)% of tune_train", log["R4-E1"]["change"])
+    put("neg.lora.train_pct", int(m_.group(1)))
     put("neg.lora.better", int((diff > 0).sum()))
     put("neg.lora.worse", int((diff < 0).sum()))
 
@@ -358,12 +365,34 @@ def holdout_facts(per: dict) -> None:
     hyde = float(m_.group(1)) - float(m_.group(2))
     put("neg.hyde_tune", hyde, s4(hyde))
     rows = read_csv(RES / "playground.csv")
+    # keep rule fixed in advance (docs/PLAYGROUND.md, Setup); checked against every logged decision
+    keep = 0.003
+    for r_ in rows:
+        if r_["decision"] == "KEPT":
+            assert float(r_["delta_vs_champion"]) >= keep, r_["id"]
+        elif r_["decision"] == "REJECTED" and r_["delta_vs_champion"].strip()[:1] in "+-" and \
+                re.fullmatch(r"[+-]\d+\.\d+", r_["delta_vs_champion"].strip()):
+            assert float(r_["delta_vs_champion"]) < keep, r_["id"]
+    put("rule.keep", keep, "$+$0.003")
+    put("split.holdout_iota", len(part_qids("holdout", ["iota"])))
     put("log.n", sum(r["decision"] in ("KEPT", "REJECTED") for r in rows))
     put("log.kept", sum(r["decision"] == "KEPT" for r in rows))
     put("log.rejected", sum(r["decision"] == "REJECTED" for r in rows))
 
 
+def type_facts() -> None:
+    rows = {r["type"]: r for r in read_csv(REP / "per_temporal_type_dev.csv")}
+    types = [t for t in rows if t not in ("anchored", "not_anchored", "all")]
+    gains = {t: float(rows[t]["final_ndcg@10"]) - float(rows[t]["final_v1_ndcg@10"]) for t in rows}
+    put("type.n", len(types))
+    put("type.n_improved", sum(gains[t] > 0 for t in types))
+    for t in ("anchored", "not_anchored"):
+        put(f"type.{t}.gain", gains[t], s4(gains[t]))
+
+
 def neardup_facts() -> None:
+    import analysis_neardup as an
+    put("nd.jaccard", an.JACCARD, f"{an.JACCARD:g}")
     rows = [r for r in read_csv(REP / "neardup_stats.csv") if r["domain"] == "all"]
     for r in rows:
         tag = "pre" if r["stage"] == "before demotion" else "post"
@@ -433,7 +462,7 @@ def config_facts() -> None:
 
 def write_outputs() -> None:
     for k, v in EXTERNAL.items():
-        put(k, v, f"{v:g}" if k == "ext.tempo_best" else f"{v:.4f}")
+        put(k, v, f"{v:.1f}" if k == "ext.tempo_best" else f"{v:.4f}")
     head = git("rev-parse", "--short", "HEAD")
     dirty = bool(git("status", "--porcelain", "--", "results", "runs", "configs", "data", "src"))
     put("meta.date", dt.date.today().isoformat())
@@ -466,6 +495,7 @@ def main() -> None:
     ablation_facts(per)
     holdout_facts(per)
     neardup_facts()
+    type_facts()
     config_facts()
     write_outputs()
 
