@@ -18,7 +18,7 @@ Reference notes for the two submitted-candidate systems. `final` is the main sys
    - Depth 1000 into the fusion.
 2. **Dense retrieval**: `configs/pg_e20_dense.yaml`.
    - Documents: BAAI/bge-small-en-v1.5, fp16, first 512 tokens, exact inner-product search (FAISS flat) per domain. Document vectors are the original bge-small ones (cached).
-   - Queries: bge query instruction prefix, up to 512 tokens, encoded by the **fine-tuned query encoder** `cache/playground/qenc/bge_q_all/epoch2` (query tower only, trained against the frozen document vectors).
+   - Queries: HTML tags stripped (`reteco.dense.text.clean_query`, in code, not a config key), bge query instruction prefix, up to 512 tokens, encoded by the **fine-tuned query encoder** `cache/playground/qenc/bge_q_all/epoch2` (query tower only, trained against the frozen document vectors).
    - Depth 1000 into the fusion.
 3. **Fusion**: weighted RRF, k 10, w_dense 0.4 (w_sparse 0.6), depth 1000.
 4. **Cross-encoder**: **fine-tuned MiniLM** `cache/playground/ce/minilm_ft_q128_all/epoch1` (base `cross-encoder/ms-marco-MiniLM-L-6-v2`).
@@ -88,6 +88,17 @@ python -m reteco.evaluate --split dev --no-log runs/dev/final.trec         # sco
 python -m reteco.playground.dev_compare runs/dev/final.trec runs/dev/final_r2.trec   # paired CI / p
 PYTHONPATH=src python scripts/report_data.py                # results/report/*.csv
 ```
+
+## Build the report
+
+```bash
+make report-data   # results/report/*.csv (scripts/report_data.py)
+make tables        # report/tables/*.tex and config_macros.tex (scripts/make_tables.py)
+make report        # report/main.pdf with tectonic (or: cd report && latexmk -pdf main.tex)
+```
+
+- `report/main.tex` holds no hand-typed numbers: tables come from `results/report/*.csv`, hyperparameter tables and the figures' numbers from the configs, via `scripts/make_tables.py`.
+- Figures are TikZ (`report/figures/*.tex`). Build files and `report/main.pdf` are gitignored.
 
 - Check on 2026-12-05 (after merging the round-3 and round-4 branches): both configs regenerated `runs/{train,dev}/final.trec` and `final_r2.trec` byte for byte from the caches.
 
