@@ -1,72 +1,55 @@
-% Figure 1: system architecture of `final` (configs/final.yaml). Every number is a fact macro
-% (facts.tex, scripts/make_facts.py). Colours: blue retrieval, green query processing,
-% orange reranking, purple post-processing, grey stores (same meaning as the plots).
+% Figure 1: pipeline architecture of `final` (configs/final.yaml), black and white.
+% Box contents follow the configs: the corpus is indexed as raw text (corpus: raw), queries are
+% cleaned before retrieval, the run keeps the top 100 documents per query.
 \begin{tikzpicture}[
-    font=\small,
-    stage/.style={draw, rounded corners=2pt, align=center, inner sep=2.5pt, minimum height=9mm,
-                  text width=#1},
-    stage/.default=2.6cm,
-    ret/.style={stage=#1, fill=cBlue!14, draw=cBlue!80!black},
-    ret/.default=2.6cm,
-    qry/.style={stage=#1, fill=cGreen!14, draw=cGreen!80!black},
-    qry/.default=2.6cm,
-    rer/.style={stage=#1, fill=cOrange!16, draw=cOrange!85!black},
-    rer/.default=2.6cm,
-    post/.style={stage=#1, fill=cPurple!14, draw=cPurple!80!black},
-    post/.default=2.6cm,
-    io/.style={stage=#1, fill=black!5},
-    io/.default=2.2cm,
-    store/.style={cylinder, shape border rotate=90, aspect=0.22, draw=black!60, fill=cGrey!18,
-                  align=center, minimum width=2.3cm, minimum height=1.15cm, inner sep=1pt},
-    arr/.style={-{Stealth[length=1.6mm]}, semithick},
-    lab/.style={font=\scriptsize\itshape, fill=white, inner sep=1pt},
-    part/.style={draw=black!55, dashed, rounded corners=3pt},
-    parttitle/.style={font=\small\bfseries, anchor=north west, inner sep=2pt},
+    font=\sffamily,
+    box/.style={draw, line width=0.5pt, rounded corners=3pt, align=center, inner sep=3pt,
+                minimum height=10.5mm, text width=#1, execute at begin node={\hyphenpenalty10000\relax}},
+    box/.default=2.55cm,
+    store/.style={draw, line width=0.5pt, cylinder, shape border rotate=90, aspect=0.25,
+                  align=center, minimum width=1.8cm, minimum height=11mm, inner sep=1pt},
+    arr/.style={-{Stealth[length=1.5mm]}, line width=0.5pt},
+    lab/.style={font=\sffamily\scriptsize, fill=white, inner sep=1pt},
+    part/.style={draw, dashed, line width=0.5pt},
+    parttitle/.style={font=\sffamily\bfseries\small, anchor=north west, inner sep=3pt},
   ]
-  \newcommand{\st}[2]{\textbf{#1}\\[-1pt]{\scriptsize #2}}
+  \newcommand{\bx}[2]{{\bfseries\small #1}\\[1pt]{\scriptsize #2}}
 
   % ---------------- Part A
-  \draw[part] (0,0) rectangle (15.9,-2.65);
-  \node[parttitle] at (0.05,0) {Part A: Offline indexing and training};
+  \draw[part] (0,0) rectangle (15.9,-2.3);
+  \node[parttitle] at (0,0) {Part A: Offline Indexing and Training};
 
-  \node[store] (corpus) at (1.6,-1.15) {\st{Corpus}{\F{data.docs} docs, raw}};
-  \node[store] (bidx) at (5.55,-1.15) {\st{BM25 index}{Lucene analysis}};
-  \node[store] (emb)  at (8.0,-1.15) {\st{Embeddings}{first \F{cfg.dense.doctok} tokens}};
-  \node[io=2.5cm] (train) at (10.85,-1.15) {\st{Train tune split}{\F{split.tune} queries + qrels}};
-  \node[store, minimum width=2.6cm] (models) at (14.5,-1.15) {\st{Model store}{query enc.\ + CE}};
-  \draw[arr] (corpus) -- node[lab, above=1pt] {Lucene} (bidx);
-  \draw[arr] (corpus.south) to[out=-25, in=-155] node[lab, pos=0.55] {bge-small} (emb.south);
-  \draw[arr] (train) -- node[lab, above=1pt] {fine-tune} (models);
+  \node[store, minimum width=2.15cm] (corpus) at (1.35,-1.35) {\bx{Corpus}{\F{data.docs_m} documents}};
+  \node[box=2.2cm] (index) at (4.05,-1.35) {\bx{Indexing}{BM25 index, embeddings}};
+  \node[store] (istore) at (6.6,-1.35) {\bfseries\small Index\\\bfseries\small Store};
+  \node[box=2.2cm] (train) at (9.15,-1.35) {\bx{Training Queries}{tune split}};
+  \node[box=2.3cm] (ft) at (11.95,-1.35) {\bx{Fine-Tuning}{query encoder and reranker}};
+  \node[store] (mstore) at (14.6,-1.35) {\bfseries\small Model\\\bfseries\small Store};
+  \draw[arr] (corpus) -- (index);
+  \draw[arr] (index) -- (istore);
+  \draw[arr] (train) -- (ft);
+  \draw[arr] (ft) -- (mstore);
 
   % ---------------- Part B
-  \draw[part] (0,-3.35) rectangle (15.9,-7.45);
-  \node[parttitle] at (0.05,-3.35) {Part B: Query-time ranking};
+  \draw[part] (0,-3.1) rectangle (15.9,-7.0);
+  \node[parttitle] at (0,-3.1) {Part B: Query-Time Ranking};
 
-  \node[io=2.0cm] (q) at (1.25,-4.65) {\st{Query}{\texttt{id}, text}};
-  \node[qry=2.6cm] (clean) at (3.85,-4.65) {\st{Query cleaning}{code, HTML, URLs, sign-offs}};
-  \node[ret=2.3cm] (bm) at (6.75,-4.15) {\st{Tuned BM25}{per-domain $k_1$, $b$}};
-  \node[ret=2.3cm] (dn) at (6.75,-5.25) {\st{Dense retrieval}{fine-tuned query enc.}};
-  \node[ret=2.5cm] (rrf) at (9.95,-4.65) {\st{Weighted RRF}{$k{=}\F{cfg.rrf.k}$, $w_\mathrm{dense}{=}\F{cfg.rrf.w}$}};
-  \node[rer=2.9cm] (ce) at (14.25,-4.65) {\st{Cross-encoder}{MiniLM-L6, top \F{cfg.ce.depth}, query $\leq$\F{cfg.ce.qtok} tok.}};
-  \node[rer=2.9cm] (ip) at (14.25,-6.65) {\st{Interpolation}{$\F{cfg.interp.a}\,z(\mathrm{RRF}) + \F{cfg.interp.b}\,z(\mathrm{CE})$}};
-  \node[post=2.9cm] (tp) at (10.35,-6.65) {\st{Temporal rescorer}{year-interval fit, $\tau{=}\F{cfg.temp.tau}$}};
-  \node[post=2.9cm] (dd) at (6.45,-6.65) {\st{Near-dup demotion}{\F{cfg.dedup.n}-gram Jaccard $\geq$\F{cfg.dedup.thr}}};
-  \node[io=2.6cm] (out) at (2.65,-6.65) {\st{Ranked list}{top \F{cfg.top}; nDCG@10}};
-
+  \node[box=2.3cm] (q) at (1.6,-4.35) {\bx{Query}{ID and text}};
+  \node[box] (clean) at (5.4,-4.35) {\bx{Query Cleaning}{strip HTML and code}};
+  \node[box=2.9cm] (fsr) at (9.3,-4.35) {\bx{First-Stage Retrieval}{BM25 and dense, fused}};
+  \node[box] (rr) at (13.4,-4.35) {\bx{Reranking}{cross-encoder, interpolated}};
+  \node[box] (tmp) at (13.4,-6.15) {\bx{Temporal Rescoring}{year proximity}};
+  \node[box=3.3cm] (dd) at (9.3,-6.15) {\bx{Near-Duplicate Demotion}{repeats moved down}};
+  \node[box] (out) at (5.4,-6.15) {\bx{Ranked List}{top \F{cfg.top} per query}};
   \draw[arr] (q) -- (clean);
-  \draw[arr] (clean.east) -- (bm.west);
-  \draw[arr] (clean.east) -- (dn.west);
-  \draw[arr] (bm.east) -- (rrf.west);
-  \draw[arr] (dn.east) -- (rrf.west);
-  \draw[arr] (rrf) -- node[lab, above=1pt] {top \F{cfg.ce.depth}} (ce);
-  \draw[arr] (ce) -- (ip);
-  \draw[arr] (ip) -- (tp);
-  \draw[arr] (tp) -- (dd);
+  \draw[arr] (clean) -- (fsr);
+  \draw[arr] (fsr) -- (rr);
+  \draw[arr] (rr) -- (tmp);
+  \draw[arr] (tmp) -- (dd);
   \draw[arr] (dd) -- (out);
 
-  % ---------------- between the parts
-  \path (bidx.south) -- (emb.south) coordinate[midway] (idxmid);
-  \draw[arr, thick] (idxmid |- 0,-2.65) -- node[lab, left=1pt, pos=0.62] {indexes} (idxmid |- bm.north);
-  \draw[arr, thick] (models.south) -- (models.south |- 0,-3.0) -| node[lab, pos=0.25, above=1pt] {models} (7.55,-3.7);
-  \draw[arr, thick] (models.south |- 0,-3.0) -- (models.south |- ce.north);
+  % ---------------- stores to Part B (orthogonal)
+  \draw[arr] (istore.south) -- (6.6,-2.6) -- node[lab, above, pos=0.5] {indexes} (8.75,-2.6) -- (8.75,0 |- fsr.north);
+  \draw[arr] (mstore.south) -- (14.6,-2.85) -- node[lab, above, pos=0.55] {models} (9.85,-2.85) -- (9.85,0 |- fsr.north);
+  \draw[arr] (13.4,-2.85) -- (13.4,0 |- rr.north);
 \end{tikzpicture}

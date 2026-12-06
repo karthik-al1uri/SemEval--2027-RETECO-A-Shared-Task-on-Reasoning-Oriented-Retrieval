@@ -151,10 +151,8 @@ def fig5_per_domain() -> None:
 
 
 def main() -> None:
-    fig2_progression()
+    """Only the plot report/main.tex uses; fig2/fig4/fig5 can still be drawn by calling their functions."""
     fig3_ablation()
-    fig4_holdout_vs_dev()
-    fig5_per_domain()
 
 
 if __name__ == "__main__":

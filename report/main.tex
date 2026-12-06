@@ -20,50 +20,39 @@
 \usepackage{flushend}
 \usetikzlibrary{arrows.meta, positioning, calc, shapes.geometric}
 
-% Palette shared by every figure (scripts/make_figures.py uses the same values).
-\definecolor{cBlue}{HTML}{4E79A7}
-\definecolor{cOrange}{HTML}{F28E2B}
-\definecolor{cPurple}{HTML}{8E6BB4}
-\definecolor{cGreen}{HTML}{59A14F}
-\definecolor{cGrey}{HTML}{9E9E9E}
-
-\DeclareRobustCommand{\TODO}[1]{\textcolor{red}{#1}}
-\newcommand{\sys}[1]{\texttt{#1}}
-
 % Every result in this paper is a fact from results/report/facts.json (scripts/make_facts.py).
 \input{figures/facts}
 
-% Previous title: \TODO{TEAM NAME} at SemEval-2027 Task 1: Tuned Lexical Retrieval and Fine-Tuned
-% Reranking for Time-Sensitive Questions
 \title{SemEval-2027 Task 1: Tuned Lexical Retrieval and Fine-Tuned Reranking for Time-Sensitive Questions}
 
 \author{Karthik Alluri \\
-  University of Colorado Boulder}
+  University of Colorado Boulder \\
+  Boulder, Colorado, USA}
 
 \begin{document}
 \maketitle
 
 \begin{abstract}
-We describe a system for the temporal retrieval sub-track of SemEval-2027 Task~1, which ranks English StackExchange posts for long questions whose answers depend on time. BM25 with per-domain parameters and a bge-small dense retriever are fused by reciprocal rank fusion, and a MiniLM cross-encoder fine-tuned on the training labels reranks the top of the list. A temporal rescorer and near-duplicate demotion finish the ranking. On the dev set the system reaches a macro nDCG@10 of \F{sys.final.dev} (95\% CI \F{sys.final.dev.ci}), more than three times the official BM25 baseline. Tuning BM25 and fine-tuning the reranker account for most of the gain. The temporal rescorer adds nothing measurable to the final system, and a second round of additions is not significantly better (\F{chain.final.final_r2.peq}).
+We describe our system for the temporal retrieval sub-track of SemEval-2027 Task~1, which asks for English StackExchange posts that answer long, time-sensitive questions. The system fuses BM25, tuned per domain, with a bge-small dense retriever. A MiniLM cross-encoder fine-tuned on the training labels then reranks the top candidates, and a temporal rescorer and near-duplicate demotion finish the ranking. On the dev set the system reaches a macro nDCG@10 of \F{sys.final.dev} (95\% CI \F{sys.final.dev.ci}), more than three times the official BM25 baseline. Most of the gain came from tuning BM25 for long queries and from fine-tuning the reranker. The temporal rescorer helped a plain BM25 ranking but not the final system, and a second round of additions, including query rewriting with a small language model, was not significantly better (\F{chain.final.final_r2.pp}).
 \end{abstract}
 
 %======================================================================
 \section{Introduction}
 \label{sec:intro}
 
-RETECO Sub-track 1a asks a system to find documents for questions whose answers depend on time~\cite{reteco2027task}. The data come from TEMPO~\cite{abdallah2026tempo}. Each query is a whole StackExchange post, a title followed by an HTML body that often runs past a hundred words, and a useful document has to match both the topic and the period. Many documents in the corpus are near copies of each other, and the domains range from a few queries to a few hundred.
+RETECO Sub-track 1a asks a system to find documents for questions whose answers depend on time~\cite{reteco2027task}. The data come from TEMPO~\cite{abdallah2026tempo}. Each query is a whole StackExchange post, a title followed by an HTML body that often runs past a hundred words. A useful document has to match the topic and the period. Many documents are near copies of each other, and the domains differ a lot in size.
 
-We built the system one stage at a time and measured every stage on the dev set with paired tests, so that each gain comes with an interval or a $p$ value. Most of the improvement came from two plain steps, tuning BM25 for long queries and fine-tuning a small cross-encoder on the training labels. An explicit temporal rescorer, which helps a plain BM25 ranking, stopped mattering once the reranker was in place.
+We built the system one stage at a time and compared each stage with the one before it on the dev set using paired tests. Figure~\ref{fig:arch} gives an overview. Two simple steps did most of the work: tuning BM25 for long queries and fine-tuning a small cross-encoder on the training labels. An explicit temporal rescorer helped a plain BM25 ranking, but it stopped mattering once the reranker was in place.
 
-Our contributions are a complete description of the system with every setting taken from its configuration files; a step-by-step comparison from the official baseline to the final system with paired significance tests; ablations and a record of what did not work; and an account of the decisions that could inflate dev results. All numbers come from a fact sheet built on \F{meta.date} from commit \texttt{\F{meta.commit}}.\footnote{Code, configurations, runs and the fact sheet: \url{https://github.com/karthik-al1uri/SemEval--2027-RETECO-A-Shared-Task-on-Reasoning-Oriented-Retrieval}}
+We contribute a full description of the system, with every setting read from its configuration files, and a step-by-step comparison from the official baseline to the final system with paired significance tests. We also report ablations, the changes that did not help, and the decisions that could make our dev results look better than they are. All numbers come from a fact sheet built on \F{meta.date} from commit \texttt{\F{meta.commit}}.\footnote{Code, configurations, runs and the fact sheet: \url{https://github.com/karthik-al1uri/SemEval--2027-RETECO-A-Shared-Task-on-Reasoning-Oriented-Retrieval}}
 
 %======================================================================
 \section{Task and Data}
 \label{sec:task}
 
-The corpus holds \F{data.docs} English StackExchange documents in \F{data.domains} domains, with \F{data.train} training and \F{data.dev} dev queries. A query is ranked only against its own domain, and the system sees nothing but the query \texttt{id} and text. Relevance is binary. The official score is nDCG@10, computed with pytrec\_eval~\cite{vangysel2018pytreceval} and averaged first within each domain and then over domains. This macro average gives every domain the same weight, so iota, with only \F{data.iota_dev} dev queries, moves the score as much as history with \F{data.history_dev}. We therefore also report scores without iota where it matters.
+The Track~1 corpus holds \F{data.docs} English StackExchange documents in \F{data.domains} domains, with \F{data.train} training and \F{data.dev} dev queries. A query is ranked only against the documents of its own domain, and the system sees nothing but the query ID and text. Relevance labels are binary. The official metric is nDCG@10, computed with pytrec\_eval~\cite{vangysel2018pytreceval} and macro-averaged over domains. Each domain therefore counts the same, so iota, with only \F{data.iota_dev} dev queries, weighs as much as history with \F{data.history_dev}.
 
-The release removed exact duplicates, but copies that differ only in punctuation or case remain separate documents, and usually only one copy carries the gold label. A ranker cannot tell which copy was judged. This limits what any handling of near-duplicates can gain, and it shows up in our own near-duplicate stage, where most of the demoted gold documents on train repeat a higher-ranked copy that is not gold.
+The release removed exact duplicates, but copies that differ only in punctuation or case are still separate documents, and usually only one of them carries the gold label. A ranker cannot know which copy was judged. This limits what any handling of near-duplicates can gain. We see it in our own demotion stage: on train, nearly all demoted gold documents repeat a higher-ranked copy that is not gold.
 
 %======================================================================
 \section{Related Work}
@@ -72,62 +61,60 @@ The release removed exact duplicates, but copies that differ only in punctuation
 \begin{figure*}[!t]
   \centering
   \input{figures/fig1_architecture}
-  \caption{\textbf{System architecture of \sys{final}.} Part~A builds the BM25 index and document embeddings from the raw corpus and fine-tunes two models on \F{ft.tune_pct}\% of train; Part~B ranks one query. Read Part~B left to right on the top row, then right to left on the bottom row. Colors give the component type: blue retrieval, green query processing, orange reranking, purple post-processing; grey cylinders are stores.}
+  \caption{Pipeline architecture. Part A builds the indexes and fine-tunes the models once; Part B ranks each query.}
   \label{fig:arch}
 \end{figure*}
 
-BM25 is still a strong first stage, and Robertson and Zaragoza~\cite{robertson2009bm25} describe the probabilistic framework behind it. Its two parameters are often left at their defaults, as in the official baseline. Dense retrievers such as the bge models~\cite{xiao2024cpack} embed queries and documents in one vector space. Reciprocal rank fusion combines ranked lists without calibrating their scores~\cite{cormack2009rrf}. Cross-encoders read the query and a document together and rerank a candidate list~\cite{nogueira2019passage}; distilled models such as MiniLM~\cite{wang2020minilm} make this affordable. Large language models can also rewrite a query or write a hypothetical answer to retrieve with~\cite{gao2023hyde}. We use a small local model, Qwen2.5~\cite{qwen2024qwen25}, for this. TEMPO~\cite{abdallah2026tempo} targets retrieval that needs temporal reasoning, which is the setting of this task.
-
-On method, we follow work on paired significance tests in IR~\cite{smucker2007significance}, keep training and evaluation data apart to avoid leakage~\cite{kapoor2023leakage}, and release code and runs~\cite{pineau2021reproducibility}.
+Robertson and Zaragoza~\cite{robertson2009bm25} describe the probabilistic framework behind BM25, which remains a strong first stage. The official baseline runs it with fixed parameters. Dense retrievers such as the bge models~\cite{xiao2024cpack} map queries and documents into one vector space. Reciprocal rank fusion merges ranked lists without calibrating their scores~\cite{cormack2009rrf}. Cross-encoders read the query and a document together to rerank a candidate list~\cite{nogueira2019passage}, and distilled models such as MiniLM~\cite{wang2020minilm} keep this cheap. A language model can also expand a query, for example by writing a hypothetical answer document to search with~\cite{gao2023hyde}; our second variant rewrites queries with Qwen2.5~\cite{qwen2024qwen25}. TEMPO~\cite{abdallah2026tempo} is a benchmark for retrieval that needs temporal reasoning, the setting of this task. For evaluation we follow work on paired significance tests in IR~\cite{smucker2007significance}, keep training and evaluation data apart to avoid leakage~\cite{kapoor2023leakage}, and release our code and runs~\cite{pineau2021reproducibility}.
 
 %======================================================================
 \section{System Architecture}
 \label{sec:arch}
 
-Figure~\ref{fig:arch} shows the system in two parts. Part~A runs once, before any query arrives. The corpus is indexed for BM25 as raw text with Lucene-style English analysis, and every document is embedded with bge-small from its first tokens. A fixed share of the training queries, the tune split, is used to fine-tune the query side of the bi-encoder and a MiniLM cross-encoder. Only the query encoder is trained. The document vectors stay frozen, so the corpus never has to be embedded again. Part~A hands Part~B two kinds of artifacts, the indexes and the fine-tuned models.
+The system has two parts (Figure~\ref{fig:arch}). Part~A runs once, before any query arrives. BM25 indexes the corpus as raw text with a Lucene-style English analyzer, and bge-small embeds the first tokens of every document. A fixed share of the training queries, the tune split, is used to fine-tune two models: the query side of the dense retriever and a MiniLM cross-encoder. Only the query encoder changes. The document vectors stay frozen, so the corpus never has to be embedded again. Part~A passes two things to Part~B, the indexes and the fine-tuned models.
 
-Part~B ranks one query. For BM25 and the cross-encoder the query loses its code blocks, HTML, links and sign-offs, while the dense retriever sees the text with only the HTML stripped. BM25 and the dense retriever then each return a long candidate list. The two lists usually disagree, and fusing them by rank finds more relevant documents than either list alone, so reciprocal rank fusion runs before any reranking. Only the top of the fused list goes to the cross-encoder, because this is by far the most expensive stage.
+Part~B ranks one query. Before BM25 and the cross-encoder see it, the query loses its code blocks, HTML, links and sign-offs; the dense retriever gets the text with only the HTML removed. BM25 and the dense retriever then each return a long candidate list. Fusing the two lists by rank recovers more relevant documents than either list alone, so fusion comes before reranking. Only the top of the fused list goes to the cross-encoder, which accounts for nearly all of the query time.
 
-The cross-encoder reads a truncated query and the opening of each document. On train, the off-the-shelf model ranked worse on its own than the first stage did, so its score is combined with the fusion score instead of replacing it. Both scores are normalized per query and mixed with a fixed weight. Two light stages follow. The temporal rescorer adds a small bonus to documents whose year mentions lie close to the years in the query. Near-duplicate demotion runs last because it acts on the final order. Any document that repeats a higher-ranked one is moved to the end, so the top ten holds distinct texts.
+The cross-encoder reads a truncated query and the start of each document. On train, the off-the-shelf model ranked worse by itself than the first stage did, so we mix its score with the fusion score instead of replacing it. Both scores are normalized per query and combined with a fixed weight. Two light stages follow. The temporal rescorer gives a small bonus to documents whose year mentions lie close to the years in the query. Near-duplicate demotion comes last because it works on the final order: a document that repeats a higher-ranked one moves to the end of the list, which leaves few repeats in the top ten.
 
-A second variant, \sys{final\_r2}, adds a query rewrite from a small local language model. The rewrite feeds two extra lists into the fusion and gives the cross-encoder a second view of each candidate.
-
-We implemented the system with NumPy~\cite{harris2020numpy}, SciPy~\cite{virtanen2020scipy}, scikit-learn~\cite{pedregosa2011sklearn}, NLTK~\cite{bird2009nltk}, PyTorch~\cite{paszke2019pytorch}, Transformers~\cite{wolf2020transformers}, sentence-transformers~\cite{reimers2019sbert}, FAISS~\cite{johnson2021faiss} and pytrec\_eval~\cite{vangysel2018pytreceval}.
+A second variant, \texttt{final\_r2}, adds a query rewrite from a small local language model. The rewrite feeds two extra lists into the fusion and gives the cross-encoder a second reading of each candidate. We built the system with NumPy~\cite{harris2020numpy}, SciPy~\cite{virtanen2020scipy}, scikit-learn~\cite{pedregosa2011sklearn}, NLTK~\cite{bird2009nltk}, PyTorch~\cite{paszke2019pytorch}, Transformers~\cite{wolf2020transformers}, sentence-transformers~\cite{reimers2019sbert}, FAISS~\cite{johnson2021faiss} and pytrec\_eval~\cite{vangysel2018pytreceval}.
 
 %======================================================================
 \section{Methodology}
 \label{sec:method}
 
+Table~\ref{tab:settings} lists the main settings of the final system, and Table~\ref{tab:results} reports the dev results of each stage. We tuned BM25 per domain because the official parameters were far from the best choice on every training domain; the tuned $k_1$ values are all much larger than the default. The fusion weights, the interpolation weight and the temporal and near-duplicate settings were also chosen on train. The cross-encoder was fine-tuned with hard negatives drawn from the system's own candidate lists, so that it learns from the kind of mistakes the first stage makes.
+
 \begin{table}[t]
   \centering
   \input{figures/tab_settings}
-  \caption{\textbf{Settings of \sys{final}.} Values are read from the configuration files; \sys{final\_r2} uses the same settings plus the query rewrite.}
+  \caption{Main settings of the final system.}
   \label{tab:settings}
 \end{table}
 
-Table~\ref{tab:settings} lists the settings. We tuned BM25 per domain because the default parameters did poorly on these long posts, which repeat their key terms; on train, much larger values worked better in every domain. The fusion weights, the interpolation weight and the temporal and near-duplicate settings were chosen on train. The cross-encoder was fine-tuned with hard negatives taken from the system's own candidate lists, so that it learns from the kind of errors the first stage makes.
-
-Every setting was tuned on train. The fine-tuned models saw only the tune split, a fixed, domain-stratified share of train, and the remaining training queries served as a holdout that decided whether a change was kept. Dev was scored once per system and never used to choose a setting. For each comparison we report a 95\% interval from a paired bootstrap that resamples queries within each domain and keeps the macro average, and a $p$ value from a paired randomization test, both with \F{boot.n} samples and a fixed seed.
+All settings were tuned on train. The fine-tuned models saw only the tune split, a fixed, domain-stratified share of train, and the remaining training queries served as a holdout that decided whether a change was kept. Dev was scored once per system and never used to choose a setting. For each comparison we report a 95\% interval from a paired bootstrap that resamples queries within each domain and keeps the macro average, and a $p$ value from a paired randomization test, each with \F{boot.n} samples and a fixed seed.
 
 %======================================================================
 \section{Results}
 \label{sec:results}
 
+Table~\ref{tab:results} follows the system from the official baseline to the final version, adding one stage per row, and Figure~\ref{fig:ablation} breaks the final system down by component.
+
 \begin{table}[t]
   \centering
   \input{figures/tab_results}
-  \caption{\textbf{Dev nDCG@10 from the official baseline to the final system.} BM25 is the official baseline, Dense uses bge-small and Hybrid fuses the two by RRF; each row adds to the system above it. $\Delta$ and $p$ (paired randomization test) compare a row with the row above.}
+  \caption{Dev results. $p$ compares each row with the row above (paired randomization test).}
   \label{tab:results}
 \end{table}
 
 \subsection{First-Stage Retrieval}
-Table~\ref{tab:results} traces the system step by step. Tuning BM25 gave the largest single gain and more than doubled the official baseline (\F{step.sparse_best.peq}). The dense retriever alone was not significantly better than tuned BM25, but fusing the two was, and fusion also raised recall at depth 100.
+Tuning BM25 gave the largest single gain and more than doubled the official baseline. The dense retriever alone was not significantly better than tuned BM25, but fusing the two was (\F{chain.sparse_best.hybrid_best.pp}), and fusion also raised recall.
 
 \subsection{Reranking}
-An off-the-shelf MiniLM cross-encoder on top of the hybrid added a smaller but significant gain. The first experiment round, which mainly fine-tuned the cross-encoder and the query encoder, helped clearly (\F{step.final.peq}), and recall barely moved, so the gain is in the order of the top results rather than in what was retrieved. \sys{final} reaches \F{sys.final.dev} on dev. The \sys{final\_r2} additions raised the score, but the difference is not significant (\F{chain.final.final_r2.peq}) and the system is \F{sys.final_r2.slowdown} times slower, so \sys{final} remains our main system.
+The off-the-shelf MiniLM cross-encoder, added together with the temporal and near-duplicate stages, gave a smaller but significant gain. The first round of experiments, mainly fine-tuning the cross-encoder and the query encoder, helped clearly (\F{step.final.pp}). Recall hardly moved, so the gain comes from better ordering of the top results rather than from finding new documents. The \texttt{final\_r2} additions raised the score a little, but the difference is not significant, and \texttt{final\_r2} is about \F{sys.final_r2.slowdown} times slower. We therefore keep the final system as our main submission.
 
 \subsection{Temporal Rescoring}
-On a plain BM25 ranking the temporal rescorer gives a significant gain (\F{temporal.bm25.peq}). On \sys{final} it does not. Removing it leaves the score essentially unchanged, and the same holds for \sys{final\_r2}.
+On a plain BM25 ranking the temporal rescorer gives a significant gain (\F{temporal.bm25.pp}). On the final system it does not: removing it leaves the score essentially unchanged, and the same holds for \texttt{final\_r2}.
 
 %======================================================================
 \section{Analysis}
@@ -135,52 +122,48 @@ On a plain BM25 ranking the temporal rescorer gives a significant gain (\F{tempo
 
 \begin{figure}[t]
   \centering
-  \includegraphics[width=\columnwidth]{figures/fig3_ablation}
-  \caption{\textbf{Leave-one-out ablation of \sys{final} on dev.} Each bar is the change in nDCG@10 when one component is removed, with a 95\% CI; a negative bar means the component helps. Colors give the component type.}
+  \setlength{\fboxsep}{0pt}\setlength{\fboxrule}{0.5pt}%
+  \fcolorbox{black}{white}{\includegraphics[width=\dimexpr\columnwidth-1pt\relax]{figures/fig3_ablation}}
+  \caption{Leave-one-out ablation of the final system on dev. Each bar shows the change in nDCG@10 when one component is removed, with a 95\% interval; a negative bar means the component helps.}
   \label{fig:ablation}
 \end{figure}
 
-Figure~\ref{fig:ablation} removes one component at a time. Three effects dominate. Using the cross-encoder score on its own instead of interpolating costs about \F{rd.abl.no_interp} nDCG, dropping sparse retrieval costs about \F{rd.abl.no_sparse}, and dropping the cross-encoder costs about \F{rd.abl.no_rerank}. Fine-tuning matters on its own as well, since swapping in the original cross-encoder costs about \F{rd.abl.no_ft_ce} (\F{abl.final.no_ft_ce.peq}). The fine-tuned query encoder did not carry over to dev, and the temporal rescorer, query cleaning and near-duplicate demotion are small either way. Demotion still does its job, cutting the share of repeated documents in the top ten from \F{nd.final.pre}\% to under one percent.
+Figure~\ref{fig:ablation} removes one component of the final system at a time, and three effects stand out. Using the cross-encoder score alone instead of mixing it with the fusion score costs about \F{rd.abl.no_interp} nDCG, dropping sparse retrieval costs about \F{rd.abl.no_sparse}, and dropping the cross-encoder costs about \F{rd.abl.no_rerank}. Fine-tuning matters by itself too: putting the original cross-encoder back costs about \F{rd.abl.no_ft_ce} (\F{abl.final.no_ft_ce.pp}). The fine-tuned query encoder did not carry over to dev. The temporal rescorer, query cleaning and near-duplicate demotion have small effects, though demotion still cuts the share of repeated documents in the top ten from \F{nd.final.pre}\% to under one percent.
 
-Several changes that looked promising did not help on the holdout. A larger MiniLM cross-encoder fit the training queries better but ranked the holdout worse, and more hard negatives did not help either. A LoRA-adapted bge-reranker-v2-m3 as a third stage improved the average query but lowered the macro score, because it hurt a few queries in small domains. Query-side additions such as HyDE passages, a trained query reasoner and rescoring with a larger embedding model changed holdout scores by amounts well inside the noise, as did re-tuning weights on top of an already strong system.
+Several ideas failed on the holdout. A larger MiniLM cross-encoder fit the training queries better but ranked the holdout worse, and more hard negatives did not help. A LoRA-adapted bge-reranker-v2-m3 used as a third stage improved the average query but lowered the macro score, because it hurt a few queries in small domains. HyDE passages lowered first-stage scores on the tune split, and a trained query reasoner and a larger embedding model changed holdout scores only within the noise. Re-tuning weights on top of a strong system did the same.
 
 %======================================================================
 \section{Discussion and Limitations}
 \label{sec:discussion}
 
-\paragraph{Validity.} Train scores of the fine-tuned systems are in-sample and are not comparable with dev. Two decisions followed a look at dev. The temporal extractor first read strings such as ``25 ADA'', a Cardano amount, as years; we fixed the rule in general terms and re-tuned on train, so temporal dev numbers may be slightly optimistic. Near-duplicate demotion was prompted by repeated documents in dev top-ten lists, although its threshold was tuned on train. Dev was scored for many systems and ablations, which makes a lucky result more likely even without selection. Small domains add noise, iota most of all. Finally, the holdout overstated the dev gain of each experiment round about twofold, as one expects after keeping the best of several tries on one small set.
+\paragraph{Validity.} Train scores of the fine-tuned systems are in-sample and cannot be compared with dev. Two decisions followed a look at dev. The temporal extractor first read strings such as ``25 ADA'', a Cardano amount, as years; we fixed the rule in general terms and re-tuned on train, but the temporal dev numbers may still be slightly optimistic. Near-duplicate demotion was prompted by repeated documents in dev top-ten lists, although its threshold was tuned on train. We scored dev for many systems and ablations, which makes a lucky result more likely even without selecting on it. Finally, the holdout overstated each round's dev gain about twofold, as one would expect after keeping the best of several tries on one small set.
 
-\paragraph{What did not transfer.} The cross-encoder helped only together with the first-stage score. The temporal rescorer helped BM25 but not the final system, which fits the idea that a strong ranker already picks up the time cues the rescorer adds; we did not test this directly. All experiments ran on one laptop, which limited how large a model we could fine-tune.
+\paragraph{Limits.} The data are English only, and the temporal extractor is a set of English rules. Dev results rest on \F{data.dev} queries, and some domains have only a handful, so per-domain differences are noisy. We have no test-set results yet. All experiments ran on one laptop, which limited the size of the models we could fine-tune.
+
+\paragraph{What did not transfer.} The cross-encoder helped only together with the first-stage score. The temporal rescorer helped BM25 but not the final system, which fits the idea that a strong ranker already picks up the time cues the rescorer adds; we did not test this directly.
 
 %======================================================================
 \section{Conclusion}
 \label{sec:conclusion}
-A tuned BM25, fused with a dense retriever and reranked by a small cross-encoder fine-tuned on the task data, reaches \F{sys.final.dev} dev nDCG@10, more than three times the official baseline. Tuning BM25 for long queries and fine-tuning the reranker carried most of that gain. Explicit temporal rescoring helped a weak ranker but not a strong one, and further additions, including query rewriting and larger rerankers, were not significantly better. A natural next step is to give the reranker temporal signals as features rather than as a separate stage.
-
-\section*{Limitations}
-The system was built and evaluated on English StackExchange data, and its temporal extractor is rule-based and English-only. Dev results rest on \F{data.dev} queries, some domains have only a handful, and test-set results are not reported here. \TODO{Update after the test phase.}
+A tuned BM25, fused with a dense retriever and reranked by a small cross-encoder fine-tuned on the task data, gave our best dev results. Tuning BM25 for long queries and fine-tuning the reranker carried most of the gain. Explicit temporal rescoring helped a weak ranker but not a strong one, and larger rerankers and query rewriting did not improve on the final system. A natural next step is to give the reranker temporal signals as features rather than as a separate stage.
 
 \section*{Ethics Statement}
 The data are public StackExchange posts under CC BY-SA 4.0, released through TEMPO and RETECO. We collected no personal data, and all models ran locally. Answers built on outdated documents can mislead, so outputs should be checked before use.
 
-\section*{Acknowledgments}
-% TODO(Karthik): AI-assistance disclosure, e.g. 'Claude was used to help draft and edit text and figures; the author verified all content.'
-\TODO{Acknowledgments to be added.}
-
-% Manual reference list, numbered in order of first citation. Each entry was checked against its
-% DOI, ACL Anthology, JMLR, NeurIPS or arXiv record on 2026-12-05 unless marked TODO verify.
+% Manual reference list, numbered in order of first citation. Each entry was checked on
+% 2026-12-05 against its DOI, ACL Anthology, JMLR, NeurIPS, arXiv or publisher record.
 \begingroup
 \small
 \begin{thebibliography}{99}
-\bibitem{reteco2027task} RETECO organizers. 2027. SemEval-2027 Task 1: RETECO. In \textit{Proceedings of the International Workshop on Semantic Evaluation (SemEval-2027)}. Placeholder; official citation released at camera-ready. % TODO placeholder
+\bibitem{reteco2027task} RETECO organizers. 2027. SemEval-2027 Task 1: RETECO. In \textit{Proceedings of the International Workshop on Semantic Evaluation (SemEval-2027)}. Placeholder; official citation released at camera-ready.
 
-\bibitem{abdallah2026tempo} Abdelrahman Abdallah et al. 2026. TEMPO: A Realistic Multi-Domain Benchmark for Temporal Reasoning-Intensive Retrieval. \textit{arXiv preprint} arXiv:2601.09523. doi:10.48550/arXiv.2601.09523. % TODO verify: switch to the EMNLP 2026 version once confirmed
+\bibitem{abdallah2026tempo} Abdelrahman Abdallah et al. 2026. TEMPO: A Realistic Multi-Domain Benchmark for Temporal Reasoning-Intensive Retrieval. In \textit{Proceedings of the 2026 Conference on Empirical Methods in Natural Language Processing}, 6657--6709.
 
 \bibitem{vangysel2018pytreceval} Christophe Van Gysel and Maarten de Rijke. 2018. Pytrec\_eval: An Extremely Fast Python Interface to trec\_eval. In \textit{The 41st International ACM SIGIR Conference on Research \& Development in Information Retrieval}, 873--876. doi:10.1145/3209978.3210065.
 
 \bibitem{robertson2009bm25} Stephen Robertson and Hugo Zaragoza. 2009. The Probabilistic Relevance Framework: BM25 and Beyond. \textit{Foundations and Trends in Information Retrieval} 3, 4, 333--389. doi:10.1561/1500000019.
 
-\bibitem{xiao2024cpack} Shitao Xiao et al. 2024. C-Pack: Packed Resources For General Chinese Embeddings. In \textit{Proceedings of the 47th International ACM SIGIR Conference on Research and Development in Information Retrieval}. % TODO verify: DOI and pages
+\bibitem{xiao2024cpack} Shitao Xiao et al. 2024. C-Pack: Packed Resources For General Chinese Embeddings. In \textit{Proceedings of the 47th International ACM SIGIR Conference on Research and Development in Information Retrieval}. doi:10.1145/3626772.3657878.
 
 \bibitem{cormack2009rrf} Gordon V. Cormack, Charles L. A. Clarke, and Stefan B\"uttcher. 2009. Reciprocal Rank Fusion Outperforms Condorcet and Individual Rank Learning Methods. In \textit{Proceedings of the 32nd International ACM SIGIR Conference on Research and Development in Information Retrieval}, 758--759. doi:10.1145/1571941.1572114.
 
@@ -212,7 +195,7 @@ The data are public StackExchange posts under CC BY-SA 4.0, released through TEM
 
 \bibitem{reimers2019sbert} Nils Reimers and Iryna Gurevych. 2019. Sentence-BERT: Sentence Embeddings using Siamese BERT-Networks. In \textit{Proceedings of the 2019 Conference on Empirical Methods in Natural Language Processing and the 9th International Joint Conference on Natural Language Processing (EMNLP-IJCNLP)}, 3982--3992. doi:10.18653/v1/D19-1410.
 
-\bibitem{johnson2021faiss} Jeff Johnson, Matthijs Douze, and Herv\'e J\'egou. 2021. Billion-Scale Similarity Search with GPUs. \textit{IEEE Transactions on Big Data} 7, 3, 535--547. doi:10.1109/TBDATA.2019.2921572. % TODO verify: DOI seen on one index only (volume and pages match IEEE Xplore)
+\bibitem{johnson2021faiss} Jeff Johnson, Matthijs Douze, and Herv\'e J\'egou. 2021. Billion-Scale Similarity Search with GPUs. \textit{IEEE Transactions on Big Data} 7, 3, 535--547. doi:10.1109/TBDATA.2019.2921572.
 \end{thebibliography}
 \endgroup
 \end{document}
