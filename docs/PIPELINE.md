@@ -95,7 +95,10 @@ PYTHONPATH=src python scripts/report_data.py                # results/report/*.c
 make report-data   # results/report/*.csv (scripts/report_data.py)
 make tables        # report/tables/*.tex and config_macros.tex (scripts/make_tables.py)
 make report        # report/main.pdf with tectonic (or: cd report && latexmk -pdf main.tex)
+make final-edit    # report/final-edit/: fact sheet, intervals, figures, tables, then main.pdf
 ```
+
+`make final-edit` runs `scripts/make_facts.py` (results/report/facts.json, intervals.csv and report/final-edit/facts.tex), `scripts/make_figures.py` (needs matplotlib, `requirements-report.txt`), `scripts/make_tables.py final-edit` and tectonic. The fact sheet also reads the local dev ablation runs (`python -m reteco.pipeline --config configs/<system>.yaml --ablation-only`) and the playground holdout runs in `runs/train/pg*` (gitignored; regenerate as in `docs/PLAYGROUND.md`).
 
 - `report/main.tex` holds no hand-typed numbers: tables come from `results/report/*.csv`, hyperparameter tables and the figures' numbers from the configs, via `scripts/make_tables.py`.
 - Figures are TikZ (`report/figures/*.tex`). Build files and `report/main.pdf` are gitignored.
