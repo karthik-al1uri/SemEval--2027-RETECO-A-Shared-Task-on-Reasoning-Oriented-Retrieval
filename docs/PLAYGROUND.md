@@ -227,7 +227,7 @@ Paired comparisons with `final` for the two fine-tuning rows (domain-stratified 
 17. **Continuing past 3 rejections in a row.** After E14, E19 and E6 were rejected I still had two ideas built on the only mechanism that had worked (fine-tuning): E16 (shorter query) and E20 (retrain on all of tune). I ran those and then stopped, at about 4.5 h of the 10 h budget.
 18. **E20 fixes every hyperparameter in advance** (epochs, a, norm, query length from E3/E8) because training on all of tune leaves no tune-internal validation set. It is judged on holdout like everything else.
 19. **Concurrent GPU jobs.** Two training jobs at once on the 16 GB M4 pushed the machine into swap (12.7 GB) and slowed both several-fold. After that, trainings ran one at a time.
-20. **Commits follow CLAUDE.md**: short plain messages, no AI attribution or Co-Authored-By lines, nothing pushed, `main` untouched.
+20. **Commits follow the project rules**: short plain messages, no AI attribution or Co-Authored-By lines, nothing pushed, `main` untouched.
 
 ## Round 2
 

@@ -70,3 +70,6 @@ runs/*/playground*
 
 # ---- OS files
 .DS_Store
+
+# local assistant instructions (not part of the source)
+CLAUDE.md
