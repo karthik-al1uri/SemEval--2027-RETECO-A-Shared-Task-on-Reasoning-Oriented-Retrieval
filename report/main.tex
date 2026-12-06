@@ -1,0 +1,403 @@
+\documentclass[11pt]{article}
+
+% Camera-ready (non-anonymous) version. SemEval system papers are not anonymous.
+\usepackage{acl}
+\usepackage{xurl}
+
+\usepackage{times}
+\usepackage{latexsym}
+\usepackage[T1]{fontenc}
+\usepackage[utf8]{inputenc}
+\usepackage{microtype}
+\usepackage{inconsolata}
+\usepackage{graphicx}
+\usepackage{booktabs}
+\usepackage{array}
+\usepackage{amsmath}
+\usepackage{xcolor}
+\usepackage{tikz}
+\usepackage{placeins}
+\usetikzlibrary{arrows.meta, positioning, calc}
+
+% Visible placeholder for things only the author can fill in.
+\DeclareRobustCommand{\TODO}[1]{\textcolor{red}{#1}}
+
+% Numbers used by the figures, generated from the configs by scripts/make_tables.py.
+\input{tables/config_macros}
+
+% Body (Sections 1-8) must stay within 5 pages; Limitations, Ethics, Acknowledgments,
+% References and Appendices do not count. Never shrink fonts, margins or spacing to fit.
+
+% TODO(Karthik): descriptive title. Format: "<TEAM NAME> at SemEval-2027 Task 1: <Descriptive Title>".
+\title{\texorpdfstring{\TODO{TEAM NAME}}{TEAM NAME} at SemEval-2027 Task 1: \texorpdfstring{\TODO{Descriptive Title}}{Descriptive Title}}
+
+\author{Karthik Alluri \\
+  University of Colorado Boulder \\
+  \texttt{\TODO{email}}}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+% TODO(Karthik): abstract (about 150-200 words). Cover: Track 1, Sub-track 1a (temporal
+% retrieval); the pipeline in one sentence (tuned BM25 + bge-small with a fine-tuned query
+% encoder, RRF, fine-tuned MiniLM cross-encoder, temporal rescorer, near-duplicate demotion);
+% dev macro nDCG@10 of `final` (0.3679, 3.20x the 0.1148 BM25 baseline; Table 2 /
+% results/report/main_results.csv); the main finding (cross-encoder fine-tuning is the largest
+% learned gain; the temporal rescorer adds nothing on dev); final_r2 (0.3771) is not
+% significantly better (p = 0.27).
+Code: \url{https://github.com/karthik-al1uri/SemEval--2027-RETECO-A-Shared-Task-on-Reasoning-Oriented-Retrieval}
+\end{abstract}
+
+%======================================================================
+\section{Introduction}
+\label{sec:intro}
+% TODO(Karthik): introduction. Cover, in order:
+%  - the task: retrieve StackExchange posts whose evidence fits the query's time; SemEval-2027
+%    Task 1 (RETECO), Track 1, Sub-track 1a, cite \citet{reteco2027task} and TEMPO
+%    \citep{abdallah2026tempo};
+%  - why it is hard: long noisy posts (median query length in results/data_stats.csv), temporal
+%    constraints, near-duplicate documents, 13 domains of very different size;
+%  - the system in one paragraph, pointing to Figure~\ref{fig:pipeline};
+%  - headline numbers from Table~\ref{tab:main}: final 0.3679 dev nDCG@10, 3.20x the official
+%    BM25 baseline (0.1148); final_r2 0.3771, not significant over final (p = 0.27);
+%  - contributions / findings as a short list: (1) BM25 with large per-domain k1/b and query
+%    cleaning more than doubles the baseline (docs/SPARSE.md); (2) fine-tuning the cross-encoder
+%    on train qrels is the largest learned gain (ablation -0.0232, p = 0.004); (3) the explicit
+%    temporal rescorer adds nothing on dev; (4) 30 documented playground experiments, most
+%    rejected (Appendix~\ref{app:log});
+%  - the code URL (also in the abstract).
+
+%======================================================================
+\section{Task and Data}
+\label{sec:task}
+% TODO(Karthik): brief, since the task paper is cited. Facts to state (docs/DATA.md,
+% results/data_stats.csv, Table~\ref{tab:data}):
+%  - 13 domains; 1,211 train / 519 dev queries; 1,167,159 documents (v1.1);
+%  - the data is English StackExchange text, inherited from TEMPO (data/README.md; licence
+%    CC BY-SA 4.0);
+%  - each query is a full post (title + HTML body); the system sees only `id` and `query`;
+%  - ranking is within the query's own domain; metric nDCG@10 \citep{jarvelin2002ndcg} via
+%    pytrec_eval \citep{vangysel2018pytreceval}, macro-averaged over the 13 domains;
+%  - iota has only 3 dev queries, so we also report the macro without iota;
+%  - the official baseline is BM25 (k1 0.9, b 0.4): 0.1148 dev nDCG@10.
+
+\begin{table}[t]
+  \centering
+  \input{tables/data_stats}
+  \caption{Documents and queries per domain in the English StackExchange data of Track~1 \citep{reteco2027task,abdallah2026tempo}.}
+  \label{tab:data}
+\end{table}
+
+%======================================================================
+\section{Related Work}
+\label{sec:related}
+% TODO(Karthik): related work, one short paragraph per line below. Cite only what is in
+% references.bib; replace the \nocite below with \citet/\citep in your sentences and delete it.
+%  - Temporal IR: \citet{campos2014survey} (survey), \citet{alonso2007temporal},
+%    \citet{li2003timebased} (time-based language models).
+%  - Reasoning-intensive retrieval benchmarks: BRIGHT \citep{su2025bright}, TEMPO
+%    \citep{abdallah2026tempo}; the task \citep{reteco2027task}.
+%  - BM25 and its tuning: \citet{robertson2009bm25}; the official baseline's k1/b vs ours.
+%  - Dense retrieval: DPR \citep{karpukhin2020dpr}, Sentence-BERT \citep{reimers2019sbert},
+%    bge \citep{xiao2024cpack}, exact search with FAISS \citep{johnson2017faiss}.
+%  - Hybrid retrieval with RRF \citep{cormack2009rrf}.
+%  - Cross-encoder reranking: \citet{nogueira2019passage}, MiniLM \citep{wang2020minilm} trained
+%    on MS MARCO \citep{bajaj2016msmarco}; LoRA \citep{hu2022lora} and bge-reranker-v2-m3
+%    (based on \citealp{chen2024bgem3}) for the round-4 negative result.
+%  - Query rewriting / expansion with LLMs: HyDE \citep{gao2023hyde}; Qwen2.5
+%    \citep{qwen2024qwen25} as our local rewriter.
+%  - Near-duplicate detection with shingles \citep{broder1997resemblance}.
+%  - Significance testing in IR \citep{smucker2007significance}.
+\nocite{campos2014survey,alonso2007temporal,li2003timebased,su2025bright,karpukhin2020dpr,reimers2019sbert,johnson2017faiss,nogueira2019passage,bajaj2016msmarco,gao2023hyde,hu2022lora,chen2024bgem3}
+
+%======================================================================
+\section{System Description}
+\label{sec:system}
+% TODO(Karthik): one paragraph per stage of Figure~\ref{fig:pipeline}; all settings are in
+% Appendix Tables~\ref{tab:hyper}, \ref{tab:finetune} and \ref{tab:bm25} (generated from
+% configs/final.yaml, configs/final_r2.yaml and docs/PIPELINE.md).
+
+\begin{figure}[t]
+  \centering
+  \input{figures/pipeline_final}
+  \caption{The \texttt{final} pipeline (\texttt{configs/final.yaml}): tuned BM25 \citep{robertson2009bm25} and bge-small \citep{xiao2024cpack} lists fused by RRF \citep{cormack2009rrf}, reranked by a fine-tuned MiniLM cross-encoder \citep{wang2020minilm}, then temporal rescoring and near-duplicate demotion; blue boxes are fine-tuned on train.}
+  \label{fig:pipeline}
+\end{figure}
+
+\subsection{First-stage retrieval}
+\label{sec:first-stage}
+% TODO(Karthik): sparse and dense retrieval.
+%  - BM25: Lucene English analysis approximation, raw corpus, query cleaning (drop <pre> code,
+%    HTML, URLs, sign-offs), per-domain k1/b tuned on train (Table~\ref{tab:bm25}); depth 1000.
+%    Large k1 and b are the main gain (docs/SPARSE.md): 0.1148 -> 0.2541 dev.
+%  - Dense: bge-small-en-v1.5, fp16, first 512 document tokens, bge query instruction,
+%    HTML-stripped query, exact inner-product search per domain; depth 1000.
+%  - Fine-tuned query encoder: only the query tower is trained, against the frozen cached
+%    document vectors, so the corpus is not re-encoded (docs/PLAYGROUND.md, E8/E20).
+%  - Fusion: weighted RRF, k 10, w_dense 0.4 (E5 setting; see Section~\ref{sec:setup}).
+
+\subsection{Cross-encoder reranking}
+\label{sec:rerank}
+% TODO(Karthik): MiniLM-L6 (ms-marco) fine-tuned on train qrels with 7 hard negatives per
+% positive from the first-stage top 200 (near-copies of gold excluded), listwise softmax,
+% 128-token cleaned queries, documents cut to 4000 characters; reranks the top 200; final score
+% = 0.35 z(RRF) + 0.65 z(CE) per query (Table~\ref{tab:finetune}; docs/PLAYGROUND.md E1, E3, E20).
+
+\subsection{Temporal rescorer}
+\label{sec:temporal}
+% TODO(Karthik): rule-based extraction of year intervals (dates, ranges, centuries, decades,
+% eras gazetteer, relative expressions; "nowadays/currently/today" -> 2022-2026) from queries
+% and documents; fit score with tau 25, weight 0.1, min-max normalisation (docs/TEMPORAL.md,
+% configs/rerank_temporal_fit_present.yaml). On BM25 it helps (+0.0157 dev); on the final system
+% it does not (Table~\ref{tab:ablation}).
+
+\subsection{Near-duplicate demotion}
+\label{sec:dedup}
+% TODO(Karthik): word 5-gram shingle Jaccard >= 0.85 against a higher-ranked document -> moved
+% to the end of the list (configs/final_dedup_end.yaml; docs/ANALYSIS.md sections 7-8).
+
+\subsection{The \texttt{final\_r2} variant}
+\label{sec:r2}
+% TODO(Karthik): Qwen2.5-1.5B-Instruct (local, greedy) writes a short search query from the post;
+% BM25 and the dense model each retrieve with it (two extra RRF lists, w 0.25 each); the same
+% fine-tuned cross-encoder scores the top 200 a second time with the rewritten query and the two
+% z-scored logits are averaged; fusion back to k 20 / w_dense 0.5 (Figure~\ref{fig:r2} in the
+% appendix; docs/PIPELINE.md). 2.3x the latency of final (Table~\ref{tab:latency-stages}).
+
+%======================================================================
+\section{Experimental Setup}
+\label{sec:setup}
+% TODO(Karthik): protocol and validity. Facts to state:
+%  - every setting was tuned on train; dev was scored for measurement only and never used to
+%    choose a setting (CLAUDE.md, docs/*.md "Decisions made");
+%  - the fine-tuned models were trained on an 80% "tune" split of train (968 queries,
+%    stratified per domain, seed 13; configs/playground_split.json) and judged on the other 20%
+%    ("holdout", 243 queries); keep rule: holdout nDCG@10 >= champion + 0.003 at <= 2x latency;
+%  - therefore the TRAIN numbers of final and final_r2 are in-sample (dagger in
+%    Table~\ref{tab:main});
+%  - significance: domain-stratified paired bootstrap (10,000 resamples, 95% percentile CI) and
+%    paired randomization test (10,000 sign flips) on the macro statistic, seed 13
+%    \citep{smucker2007significance}; src/reteco/analysis_tools/significance.py;
+%  - iota has 3 dev queries: macro reported with and without iota;
+%  - disclosures: (a) the "25 ADA" temporal-extractor bug ("25 ADA", "AD1", hex fragments parsed
+%    as years) was found after viewing dev results, fixed generically and everything re-tuned on
+%    train (docs/TEMPORAL.md section 6); (b) near-duplicate demotion was motivated by a dev
+%    top-10 observation, but its variant and threshold were tuned on train only
+%    (docs/ANALYSIS.md section 7 and decision 11); (c) round-1 E5 (fusion k 10 / w_dense 0.4)
+%    was kept by the rule although its gain came from iota's 2 holdout queries; it is still in
+%    final and was reverted in final_r2 (R2-E3);
+%  - hardware: Apple M4, 16 GB, MPS; one process, latency per query measured as in
+%    docs/RERANK.md.
+
+%======================================================================
+\section{Results}
+\label{sec:results}
+% TODO(Karthik): walk through Table~\ref{tab:main} and Table~\ref{tab:sig}:
+%  - each consecutive step is significant up to final (BM25 -> tuned BM25 +0.1393;
+%    -> hybrid +0.0648; -> final_v1 +0.0214; -> final +0.0276, p = 0.0064);
+%  - final -> final_r2 is +0.0092 and NOT significant (CI [-0.0057, +0.0239], p = 0.27; without
+%    iota p = 0.47), at 2.3x latency, so final is the main system;
+%  - recall@100 barely moves after hybrid (0.716 -> 0.740/0.755): the gains are in ranking;
+%  - train numbers of final/final_r2 are in-sample and must not be compared with dev.
+
+\begin{table*}[t]
+  \centering
+  \input{tables/main_results}
+  \caption{Macro nDCG@10 \citep{jarvelin2002ndcg}, computed with pytrec\_eval \citep{vangysel2018pytreceval}, over the 13 domains on train and dev, dev without iota, dev Recall@100, and the ratio to the official BM25 baseline; $^\dagger$ marks in-sample train scores.}
+  \label{tab:main}
+\end{table*}
+
+\begin{table*}[t]
+  \centering
+  \input{tables/significance}
+  \caption{Paired tests between consecutive systems on dev: macro nDCG@10 difference, 95\% domain-stratified bootstrap CI, randomization-test $p$ \citep{smucker2007significance} (10,000 samples each), the difference and $p$ without iota, and queries better/worse/tied.}
+  \label{tab:sig}
+\end{table*}
+
+%======================================================================
+\section{Analysis}
+\label{sec:analysis}
+
+\subsection{Ablations}
+\label{sec:ablation}
+% TODO(Karthik): Table~\ref{tab:ablation}. Points: the fine-tuned CE shifted the weight of the
+% stages (CE worth +0.051 in final vs +0.014 in final_v1); the CE score alone is far worse than
+% the interpolation (-0.1028); sparse matters more than dense in final; the temporal rescorer is
+% the only component whose removal helps (+0.0005 final, +0.0029 final_r2); the fine-tuned query
+% encoder does not hold up on dev (+0.0048 without it, p = 0.44, docs/PLAYGROUND.md); CE
+% fine-tuning holds up (-0.0232, CI [-0.038, -0.009], p = 0.004).
+
+\begin{table*}[t]
+  \centering
+  \input{tables/ablations}
+  \caption{Leave-one-out ablations on dev: change in macro nDCG@10 after removing one component (first row: the full systems' scores).}
+  \label{tab:ablation}
+\end{table*}
+
+\subsection{Per-domain and per-temporal-type results}
+\label{sec:per-domain}
+% TODO(Karthik): per domain (Appendix Table~\ref{tab:per-domain}): final gains most in history
+% (240 dev queries), genealogy, workplace, quant; loses in law (11 queries), iota (3), politics,
+% bitcoin vs final_v1 (docs/PLAYGROUND.md round 1). Per temporal type (Table~\ref{tab:type};
+% types predicted by the classifier of docs/ANALYSIS.md section 1, so query means, not macros):
+% which types gain most from final_v1 -> final; whether anchored queries are easier.
+
+\begin{table*}[t]
+  \centering
+  \input{tables/per_type}
+  \caption{Dev nDCG@10 by predicted temporal type of the query (means over queries); the best system per row is in bold.}
+  \label{tab:type}
+\end{table*}
+
+\subsection{Near-duplicates}
+\label{sec:neardup}
+% TODO(Karthik): Table~\ref{tab:neardup}: share of top-10 slots that duplicate a higher-ranked
+% document (strict = identical after keeping [a-z0-9]; shingle = 5-gram Jaccard >= 0.8), before
+% and after demotion; the demotion is worth +0.0063 on dev for final (Table~\ref{tab:ablation}).
+% Remember the disclosure: motivated by a dev observation, tuned on train.
+
+\begin{table}[t]
+  \centering
+  \input{tables/neardup}
+  \caption{Share of dev top-10 slots that are near-duplicates of a higher-ranked document \citep{broder1997resemblance}, and share of queries with at least one, before (pre) and after (post) near-duplicate demotion.}
+  \label{tab:neardup}
+\end{table}
+
+\subsection{Negative results}
+\label{sec:negative}
+% TODO(Karthik): what did not work (Appendix Tables~\ref{tab:log-r1} and \ref{tab:log-r2}):
+% RM3 and corpus cleaning for BM25 (docs/SPARSE.md); per-domain interpolation weight (E2);
+% re-tuning temporal/dedup on top (E9, overfit); MiniLM-L12 CE (R2-E1, -0.0250); full bi-encoder
+% fine-tune (R2-E5); TongSearch-QR reasoned queries (R3-B, +0.0017); mxbai-embed-large rescoring
+% (R3-A, +0.0023); window max-pooling (R3-D, -0.0053); LoRA bge-reranker-v2-m3 third stage
+% (R4-E1, -0.0093 macro although +0.031 averaged over queries; trained on only 40% of tune_train).
+
+\subsection{Holdout overstates gains}
+\label{sec:holdout}
+% TODO(Karthik): selecting the best of many tries on the same 243 holdout queries inflates the
+% gain about 2x: round 1 +0.0516 holdout vs +0.0276 dev; round 2 +0.0187 holdout vs +0.0092 dev
+% (docs/PLAYGROUND.md summaries); iota's 2 holdout queries swing the macro by up to +-0.015.
+
+%======================================================================
+\section{Conclusion}
+\label{sec:conclusion}
+% TODO(Karthik): conclusion (one paragraph): what worked (tuned BM25, hybrid RRF, cross-encoder
+% fine-tuning, near-duplicate demotion), what did not (explicit temporal rescoring on top of a
+% strong reranker, bigger rerankers under the compute budget), and one or two next steps.
+
+% Keep the body's floats in the body (before Limitations).
+\FloatBarrier
+
+%======================================================================
+\section*{Limitations}
+\label{sec:limitations}
+% TODO(Karthik): limitations. Facts to include:
+%  - train scores of final/final_r2 are in-sample; only dev is a fair estimate, and dev is
+%    small per domain (iota 3, quant 10, law 11, workplace 11 queries);
+%  - dev was read for error analysis; the "25 ADA" bug fix and near-duplicate demotion were
+%    prompted by dev observations (tuned on train), so dev numbers may be slightly optimistic;
+%  - the holdout overstated gains about 2x; small tweaks are within noise;
+%  - final -> final_r2 is not significant; E5 kept in final on an iota-only holdout gain;
+%  - compute: one 16 GB Apple M4; larger models (L-12 CE, full bi-encoder fine-tune, LoRA
+%    v2-m3 on all of tune) could not be trained or tested fully;
+%  - English StackExchange only; the temporal extractor is rule-based and English-specific;
+%  - test-set results are not reported here. \TODO{update after the test phase}
+\TODO{Limitations: to be written.}
+
+\section*{Ethics Statement}
+% TODO(Karthik): short ethics statement: public StackExchange data under CC BY-SA 4.0 (via
+% TEMPO / RETECO); no personal data collected; models run locally (no external API calls,
+% data/README.md, scripts/build_rewrites.sh); compute footprint (one laptop GPU); risks of
+% temporal retrieval errors in downstream QA.
+\TODO{Ethics statement: to be written.}
+
+\section*{Acknowledgments}
+% TODO(Karthik): acknowledgments (course CSCI 5832, instructors, task organizers), or remove.
+
+\bibliography{references}
+
+%======================================================================
+\appendix
+
+\section{Per-domain results}
+\label{app:per-domain}
+
+\begin{table*}[h]
+  \centering
+  \input{tables/per_domain}
+  \caption{Dev nDCG@10 per domain with the number of dev queries; the best system per row is in bold.}
+  \label{tab:per-domain}
+\end{table*}
+
+\section{Experiment log}
+\label{app:log}
+% TODO(Karthik): one sentence on the keep rule (holdout >= champion + 0.003 at <= 2x latency;
+% 3x in rounds 3-4) and where the full log lives (results/playground.csv, docs/PLAYGROUND.md).
+
+\begin{table*}[h]
+  \centering
+  \input{tables/experiment_log_r1}
+  \caption{Playground round 1: change tried, holdout nDCG@10 difference from the champion of the time, and decision.}
+  \label{tab:log-r1}
+\end{table*}
+
+\begin{table*}[h]
+  \centering
+  \input{tables/experiment_log_r2_r4}
+  \caption{Playground rounds 2--4: change tried, holdout nDCG@10 difference from the champion of the time, and decision.}
+  \label{tab:log-r2}
+\end{table*}
+
+\section{Hyperparameters}
+\label{app:hyper}
+
+\begin{table*}[h]
+  \centering
+  \input{tables/hyperparams}
+  \caption{Settings of \texttt{final} and \texttt{final\_r2}, read from their configs.}
+  \label{tab:hyper}
+\end{table*}
+
+\begin{table*}[h]
+  \centering
+  \input{tables/finetune}
+  \caption{Fine-tuning settings of the two trained models (\texttt{scripts/build\_finetuned\_models.sh}).}
+  \label{tab:finetune}
+\end{table*}
+
+\begin{table}[h]
+  \centering
+  \input{tables/bm25_params}
+  \caption{Per-domain BM25 parameters, tuned on train.}
+  \label{tab:bm25}
+\end{table}
+
+\begin{figure}[h]
+  \centering
+  \input{figures/pipeline_r2}
+  \caption{What \texttt{final\_r2} adds to \texttt{final}: a local Qwen2.5 rewrite \citep{qwen2024qwen25} feeds two extra RRF lists and a second cross-encoder view; orange boxes are new.}
+  \label{fig:r2}
+\end{figure}
+
+\section{Latency}
+\label{app:latency}
+
+\begin{table}[h]
+  \centering
+  \input{tables/latency}
+
+  \medskip
+  $^\ast$The sparse, dense and hybrid timings are stage timings inside \texttt{final\_v1}; BM25 latency was not measured.
+  \caption{Latency per query on dev (Apple M4, MPS).}
+  \label{tab:latency}
+\end{table}
+
+\begin{table}[h]
+  \centering
+  \input{tables/latency_stages}
+  \caption{Latency per query and stage on dev for \texttt{final} and \texttt{final\_r2}.}
+  \label{tab:latency-stages}
+\end{table}
+
+\end{document}
