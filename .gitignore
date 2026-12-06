@@ -84,3 +84,28 @@ models/
 # Round-4 playground runs
 runs/*/pg3_*
 runs/*/pg4_*
+
+# Environments and secrets (any virtualenv; .env files; .env.example is the template)
+.venv*/
+.env
+.env.*
+!.env.example
+
+# Model weights anywhere in the tree
+*.bin
+*.safetensors
+*.pt
+
+# Notebooks
+.ipynb_checkpoints/
+
+# LaTeX build files (report/)
+*.aux
+*.log
+*.out
+*.bbl
+*.blg
+*.fdb_latexmk
+*.fls
+*.synctex.gz
+report/main.pdf
